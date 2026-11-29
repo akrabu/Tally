@@ -1,6 +1,7 @@
 import {STORAGE_KEY,PALETTE,DEFAULTS,uid,makeGame,initialState,scoreChange,lastUndoable,undoLast,remaining,newTimer,validSettings,validateState,allPlayers,addPlayers,removePlayers,editPlayer} from './model.js';
 import {beginDial,moveDial,dialTrail,DIAL_RADIUS} from './dial.js';
-const APP_VERSION='0.0.2';
+import {startAppUpdates} from './updates.js';
+const APP_VERSION='0.0.3';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -70,7 +71,7 @@ function toast(message){
  let el=$('#toast');
  if(dialog){
   el=dialog.querySelector('.dialog-notice');
-  if(!el){el=document.createElement('div');el.className='dialog-notice';el.setAttribute('role','status');dialog.prepend(el);}
+  if(!el){el=document.createElement('div');el.className='dialog-notice';el.setAttribute('role','status');(dialog.querySelector('.settings-content')||dialog).prepend(el);}
  }
  el.hidden=false;el.textContent=message;el.classList.add('show');
  toastHandle=setTimeout(()=>{el.classList.remove('show');if(el.classList.contains('dialog-notice'))el.hidden=true;},3300);
@@ -260,9 +261,13 @@ function modalHeader(title,description=''){return `<div class="modal-heading"><d
 function openModal(content,drawer=false,library=false){if(drag)finishDrag(false);if(!library)overlayView=null;modal.classList.toggle('library',library);modal.classList.toggle('drawer',drawer);modal.innerHTML=content;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function closeModal(){overlayView=null;pendingRemoval=null;pendingImport=null;modal.close();modal.classList.remove('drawer','library');}
 function switchField(name,checked,label,description){return `<div class="toggle-row"><div><label for="setting-${name}">${label}</label><p>${description}</p></div><label class="switch"><input type="checkbox" id="setting-${name}" name="${name}" ${checked?'checked':''} aria-label="${label}"><span></span></label></div>`;}
-function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader('Settings')}<form id="settings-form"><section class="settings-section appearance-section"><h3>Appearance</h3><fieldset class="theme-picker"><legend class="sr-only">Color theme</legend>${[['system','monitor','System'],['light','sun','Light'],['dark','moon','Dark']].map(([value,icon,label])=>`<label><input type="radio" name="theme" value="${value}" ${s.theme===value?'checked':''}><span>${ic(icon)}${label}</span></label>`).join('')}</fieldset><p class="settings-caption">System follows your device’s light or dark appearance.</p></section><section class="settings-section"><h3>Scoring</h3><div class="field-row"><div class="field"><label for="setting-step">Score step</label><input id="setting-step" name="step" type="number" min="1" max="1000000" step="1" value="${g.settings.step}" required><p class="form-hint">Points per tap or turn.</p></div><div class="field"><label for="setting-minutes">Default timer <small>(min)</small></label><input id="setting-minutes" name="defaultMinutes" type="number" min="0.016666666666666666" max="1440" value="${s.defaultMinutes}" step="any" required><p class="form-hint">For your next game.</p></div></div>${switchField('allowNegative',g.settings.allowNegative,'Allow negative scores','Let scores go below zero.') }<p class="settings-caption">Scoring settings apply to this game and new games. Existing scores and history stay as they are.</p></section><section class="settings-section"><h3>Timer & feedback</h3>${switchField('sound',s.sound,'Timer alarm','Play a repeating chime when time is up.')}${switchField('vibration',s.vibration,'Haptic feedback','A little tap for each point, on supported devices.')}<button type="button" class="text-button" data-action="test-alarm" style="margin-top:12px">${ic('volume')}Test alarm sound</button></section><div class="setting-saved" id="settings-save-state">${ic('check')}Changes save automatically</div></form><section class="settings-section"><h3>Take it with you</h3>${unreadableRaw!==null?'<p class="form-hint">The original save is still on this device. Download it before restoring a backup.</p><button class="button" data-action="export-original">Download original save</button>':''}<div class="settings-actions"><button class="button" data-action="export-settings">${ic('download')}Export settings</button><button class="button" data-action="import-settings">${ic('upload')}Import settings</button><button class="button" data-action="export-backup">${ic('archive')}Export full backup</button><button class="button" data-action="import-backup">${ic('upload')}Restore full backup</button></div><p class="settings-caption">A full backup includes all games, score history, templates, and settings. Use it to move to another device.</p></section><section class="settings-section">
+function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader('Settings')}<div class="settings-content"><form id="settings-form"><section class="settings-section appearance-section"><h3>Appearance</h3><fieldset class="theme-picker"><legend class="sr-only">Color theme</legend>${[['system','monitor','System'],['light','sun','Light'],['dark','moon','Dark']].map(([value,icon,label])=>`<label><input type="radio" name="theme" value="${value}" ${s.theme===value?'checked':''}><span>${ic(icon)}${label}</span></label>`).join('')}</fieldset><p class="settings-caption">System follows your device’s light or dark appearance.</p></section><section class="settings-section"><h3>Scoring</h3><div class="field-row"><div class="field"><label for="setting-step">Score step</label><input id="setting-step" name="step" type="number" min="1" max="1000000" step="1" value="${g.settings.step}" required><p class="form-hint">Points per tap or turn.</p></div><div class="field"><label for="setting-minutes">Default timer <small>(min)</small></label><input id="setting-minutes" name="defaultMinutes" type="number" min="0.016666666666666666" max="1440" value="${s.defaultMinutes}" step="any" required><p class="form-hint">For your next game.</p></div></div>${switchField('allowNegative',g.settings.allowNegative,'Allow negative scores','Let scores go below zero.') }<p class="settings-caption">Scoring settings apply to this game and new games. Existing scores and history stay as they are.</p></section><section class="settings-section"><h3>Timer & feedback</h3>${switchField('sound',s.sound,'Timer alarm','Play a repeating chime when time is up.')}${switchField('vibration',s.vibration,'Haptic feedback','A little tap for each point, on supported devices.')}<button type="button" class="text-button" data-action="test-alarm" style="margin-top:12px">${ic('volume')}Test alarm sound</button></section><div class="setting-saved" id="settings-save-state">${ic('check')}Changes save automatically</div></form><section class="settings-section"><h3>Take it with you</h3>${unreadableRaw!==null?'<p class="form-hint">The original save is still on this device. Download it before restoring a backup.</p><button class="button" data-action="export-original">Download original save</button>':''}<div class="settings-actions"><button class="button" data-action="export-settings">${ic('download')}Export settings</button><button class="button" data-action="import-settings">${ic('upload')}Import settings</button><button class="button" data-action="export-backup">${ic('archive')}Export full backup</button><button class="button" data-action="import-backup">${ic('upload')}Restore full backup</button></div><p class="settings-caption">A full backup includes all games, score history, templates, and settings. Use it to move to another device.</p></section><section class="settings-section">
   <h3>Install Tally</h3>
-  <div class="settings-actions"><button class="button" data-action="install">${ic('install')}Install</button></div>
+  <div class="settings-actions">
+   <button class="button" data-action="install">${ic('install')}Install</button>
+   <button class="button" data-action="check-for-updates">${ic('reset')}Check for updates</button>
+  </div>
+  <p class="settings-caption" data-update-status role="status" hidden></p>
   <dl class="install-steps">
    <div>
     <dt>Android · Chrome</dt>
@@ -273,7 +278,7 @@ function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader
     <dd>Tap <strong>Share</strong> (under <strong>More</strong> on some versions), then <strong>Add to Home Screen</strong>. Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</dd>
    </div>
   </dl>
- </section><div class="settings-footer"><strong>tally.</strong><span>© <a href="https://www.markstevensmithjr.com">Mark Steven Smith, Jr.</a> · v${APP_VERSION}</span></div>`,true);}
+ </section><div class="settings-footer"><strong>tally.</strong><span>© <a href="https://www.markstevensmithjr.com">Mark Steven Smith, Jr.</a> · v${APP_VERSION}</span></div></div>`,true);}
 function settingsChange(){const form=$('#settings-form');if(!form)return;if(!form.reportValidity())return;const fd=new FormData(form);const next={theme:fd.get('theme')||'system',step:Number(fd.get('step')),allowNegative:fd.has('allowNegative'),defaultMinutes:Number(fd.get('defaultMinutes')),sound:fd.has('sound'),vibration:fd.has('vibration')};try{state.settings=validSettings(next);game().settings={step:next.step,allowNegative:next.allowNegative};const stored=save();$('#settings-save-state').textContent=stored?'Settings saved':storageWarning;render();}catch(e){toast(e.message);}}
 function playerInputs(players){return players.map((p,i)=>`<div class="player-edit-row"><input type="color" name="color-${i}" value="${esc(p.color||p.hex)}" aria-label="Player ${i+1} color"><input name="player-${i}" value="${esc(p.name)}" maxlength="40" required aria-label="Player ${i+1} name" placeholder="Player ${i+1}"></div>`).join('');}
 function openNewGame(templateId=null){const t=state.templates.find(t=>t.id===templateId);const players=t?t.players:PALETTE.slice(0,game().players.length).map(p=>({name:p.name,color:p.hex}));const s=t?t.settings:state.settings;
@@ -400,6 +405,15 @@ async function handleClick(e){const b=e.target.closest('[data-action]');if(!b||b
  case 'import-backup':requestImport('backup');break;
  case 'confirm-import':applyImport();break;
  case 'more-history':historyLimit+=40;render();break;
+ case 'check-for-updates':{
+  const status=b.closest('.settings-content').querySelector('[data-update-status]');
+  status.hidden=false;
+  status.textContent='Checking for updates…';
+  b.disabled=true;
+  status.textContent=await checkForAppUpdate(b);
+  b.disabled=false;
+  break;
+ }
  case 'install':{
   if(!installPrompt){
    toast(matchMedia('(display-mode: standalone)').matches||navigator.standalone
@@ -590,4 +604,7 @@ window.addEventListener('storage',e=>{
  }catch{toast('Could not read the change from another tab.');}
 });
 render();routeLegacyView();if(savedRaw===null&&!storageWarning)writeAction(save);setInterval(timerTick,200);timerTick();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+const checkForAppUpdate=startAppUpdates(button=>{
+ if(drag||unsavedChanges||alarmGameId||state.games.some(g=>g.timer.endAt!==null))return false;
+ return !modal.open||button?.isConnected&&button.closest('dialog.drawer[open]')===modal;
+});

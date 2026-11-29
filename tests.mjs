@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {checkOfflineLaunch} from './tests/offline.mjs';
+import {checkAppUpdates} from './tests/updates.mjs';
 import {PALETTE,DEFAULTS,initialState,makeGame,scoreChange,undoLast,remaining,newTimer,validateState,validSettings,allPlayers,addPlayers,removePlayers,editPlayer} from './dist/model.js';
 import {beginDial,moveDial} from './dist/dial.js';
 let tests=0;
@@ -94,4 +95,7 @@ test('mixed scoring, roster and editing actions survive repeated save and restor
 await checkOfflineLaunch();
 tests++;
 console.log('PASS install through the canonical URL and launch offline');
+await checkAppUpdates();
+tests++;
+console.log('PASS check on reconnection and reload a complete update when safe');
 console.log(`${tests} checks passed.`);
