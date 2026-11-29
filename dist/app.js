@@ -272,7 +272,7 @@ function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader
     <dd>Tap <strong>Share</strong> (under <strong>More</strong> on some versions), then <strong>Add to Home Screen</strong>. Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</dd>
    </div>
   </dl>
- </section><div class="settings-footer"><strong>tally.</strong><span>A place for every point. v1.0</span></div>`,true);}
+ </section><div class="settings-footer"><strong>tally.</strong><span>© Mark Steven Smith, Jr. · v0.0.1</span></div>`,true);}
 function settingsChange(){const form=$('#settings-form');if(!form)return;if(!form.reportValidity())return;const fd=new FormData(form);const next={theme:fd.get('theme')||'system',step:Number(fd.get('step')),allowNegative:fd.has('allowNegative'),defaultMinutes:Number(fd.get('defaultMinutes')),sound:fd.has('sound'),vibration:fd.has('vibration')};try{state.settings=validSettings(next);game().settings={step:next.step,allowNegative:next.allowNegative};const stored=save();$('#settings-save-state').textContent=stored?'Settings saved':storageWarning;render();}catch(e){toast(e.message);}}
 function playerInputs(players){return players.map((p,i)=>`<div class="player-edit-row"><input type="color" name="color-${i}" value="${esc(p.color||p.hex)}" aria-label="Player ${i+1} color"><input name="player-${i}" value="${esc(p.name)}" maxlength="40" required aria-label="Player ${i+1} name" placeholder="Player ${i+1}"></div>`).join('');}
 function openNewGame(templateId=null){const t=state.templates.find(t=>t.id===templateId);const players=t?t.players:PALETTE.slice(0,game().players.length).map(p=>({name:p.name,color:p.hex}));const s=t?t.settings:state.settings;
