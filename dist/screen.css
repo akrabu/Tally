@@ -122,6 +122,7 @@ dialog.library>.modal-heading{margin-bottom:18px}
 .install-steps dt{font-weight:700;margin-bottom:3px}
 .install-steps dd{margin:0;color:var(--muted)}
 .install-steps strong{color:var(--text)}
+.settings-footer a:hover{text-decoration:underline}
 
 .dial-wrap .player-count-button{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;border:2px dotted var(--screen-muted);border-radius:50%;background:var(--bg);color:var(--text);font-size:18px;z-index:2}
 .dial-wrap.is-dragging .player-count-button{visibility:hidden}
