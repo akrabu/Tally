@@ -7,7 +7,7 @@ export const PALETTE = [
   {name:'Sky',hex:'#73cbe7'}, {name:'Mint',hex:'#8cdaa4'},
   {name:'Lilac',hex:'#d6a8e8'}, {name:'Rose',hex:'#ef9da3'}
 ];
-export const DEFAULTS = {step:1,allowNegative:false,defaultMinutes:5,sound:true,vibration:true};
+export const DEFAULTS = {step:1,allowNegative:false,defaultMinutes:5,sound:true,vibration:true,theme:'system'};
 const validId = id => typeof id==='string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 export const uid = () => globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)+Date.now().toString(36);
 export function newTimer(minutes=5) { return {durationMs:minutes*60000,remainingMs:minutes*60000,endAt:null,finished:false,alarmed:false}; }
@@ -35,7 +35,9 @@ export function undoLast(game) {
 export function remaining(timer,now=Date.now()) {return timer.endAt!==null?Math.max(0,timer.endAt-now):timer.remainingMs;}
 export function validSettings(s) {
   if(!s||!Number.isSafeInteger(s.step)||s.step<1||s.step>1000000||typeof s.allowNegative!=='boolean'||!Number.isFinite(s.defaultMinutes)||s.defaultMinutes<1/60||s.defaultMinutes>1440||typeof s.sound!=='boolean'||typeof s.vibration!=='boolean') throw new Error('This file contains invalid settings.');
-  return {step:s.step,allowNegative:s.allowNegative,defaultMinutes:s.defaultMinutes,sound:s.sound,vibration:s.vibration};
+  const theme=s.theme===undefined?'system':s.theme;
+  if(!['system','light','dark'].includes(theme)) throw new Error('This file contains an invalid theme setting.');
+  return {step:s.step,allowNegative:s.allowNegative,defaultMinutes:s.defaultMinutes,sound:s.sound,vibration:s.vibration,theme};
 }
 function validPlayers(players,hasScores=true) {
   if(!Array.isArray(players)||players.length<1||players.length>12) throw new Error('Games need between 1 and 12 players.');

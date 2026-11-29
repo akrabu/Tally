@@ -1,0 +1,102 @@
+/* The appearance selector stays available in either palette. */
+.theme-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;border:1px solid var(--line);border-radius:9px;margin:0;padding:5px;background:var(--bg);min-width:0}
+.theme-picker label{position:relative;cursor:pointer;margin:0;min-width:0}
+.theme-picker input{position:absolute;width:100%;height:100%;inset:0;min-height:0;margin:0;opacity:0;cursor:pointer}
+.theme-picker span{display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 5px;border-radius:6px;color:var(--muted);font-size:13px;font-weight:500}
+.theme-picker svg{height:16px;width:16px}
+.theme-picker input:checked+span{background:#303b24;color:var(--lime)}
+.theme-picker input:focus-visible+span{outline:2px solid var(--lime);outline-offset:2px}
+.theme-picker label:hover span{color:var(--text)}
+.appearance-section:first-child{margin-top:0}
+
+/* Light mode uses the same player colors with darker text for legibility. */
+:root[data-theme="light"]{color-scheme:light;--bg:#f5f7f2;--panel:#fff;--panel2:#eef2e9;--line:#d9e0d2;--text:#202a1b;--muted:#5b6952;--lime:#45651f;--light-muted:#5b6952;--light-secondary:#3d4c33;--light-border:#d4ddcc;--light-hover:#e7eddf;--light-soft:#eef3e8;--light-selected:#edf5e1}
+[data-theme="light"] .app-header{border-color:var(--light-border)}
+[data-theme="light"] :is(nav a,.local-note,.eyebrow,.board-label svg,.undo,.dial-caption,.timer-subtitle,.text-button,.players-foot,.note-card p,.shortcut-note,.score-bottom,.score-bottom .last-move,.app-footer,.card-meta,.add-template small,.empty-state p,.select-wrap>svg,label small,.stat-card .stat-label,.section-title small,th,.event-main small,.event-score small,.history-date,.history-empty,.modal-heading p,.form-hint,.toggle-row p,.settings-caption,.settings-footer){color:var(--light-muted)}
+[data-theme="light"] nav a:hover{background:var(--light-hover);color:var(--text)}
+[data-theme="light"] nav a.active{background:#e4edd8;color:#355414}
+[data-theme="light"] .icon-button{background:#f0f4eb;border-color:var(--light-border)}
+[data-theme="light"] .icon-button:hover{background:var(--light-hover)}
+[data-theme="light"] .settings-button{background:transparent}
+[data-theme="light"] .status-badge{background:var(--light-selected);border-color:#c7d8b2}
+[data-theme="light"] .status-badge.complete{background:#edf0e9;border-color:var(--light-border);color:#56634e}
+[data-theme="light"] .button{border-color:#bdc9b1}
+[data-theme="light"] .button:hover{background:var(--light-hover)}
+[data-theme="light"] .button.primary{background:#c6ed83;border-color:#b4d872;color:#233217}
+[data-theme="light"] .button.primary:hover{background:#b8e36c}
+[data-theme="light"] .button.secondary{background:#fff}
+[data-theme="light"] .button.secondary:hover{background:var(--light-soft)}
+[data-theme="light"] .button.quiet{color:var(--light-secondary);border-color:transparent}
+[data-theme="light"] .button.danger{color:#a12d23;background:#fff0ec;border-color:#e7b8b0}
+[data-theme="light"] .button.danger:hover{background:#ffe2db}
+[data-theme="light"] .board-panel{border-color:var(--light-border)}
+[data-theme="light"] .board-label{color:var(--light-secondary)}
+[data-theme="light"] .step-pill{background:var(--light-soft);border-color:var(--light-border);color:#4b6236}
+[data-theme="light"] .track{stroke:#e6ecdf}
+[data-theme="light"] .dial-ticks{stroke:#c4cfb9}
+[data-theme="light"] .active-arc{opacity:.24}
+[data-theme="light"] .player-node .node-dot{box-shadow:0 0 0 6px var(--panel)}
+[data-theme="light"] .player-node.selected .node-dot{box-shadow:0 0 0 6px var(--panel),0 0 0 8px var(--player)}
+[data-theme="light"] .player-node.selected .node-dot::after{background:#26361c}
+[data-theme="light"] :is(.selected-label,.node-score,.event-main strong,.event-score,.event-icon){color:color-mix(in srgb,var(--player) 42%,#15230a)}
+[data-theme="light"] .score-button{background:#f0f4eb;border-color:#cbd6c0;color:#415333}
+[data-theme="light"] .score-button:hover{background:#dfe8d4}
+[data-theme="light"] .score-button.positive{background:var(--player);border-color:var(--player);color:#233118}
+[data-theme="light"] :is(.drag-hint,.dial-caption svg){color:#5a6a4e}
+[data-theme="light"] .timer-panel{background:#eef3e7;border-color:var(--light-border)}
+[data-theme="light"] .timer-title{color:#445936}
+[data-theme="light"] .timer-buttons .icon-button{background:#e2ebd8;border-color:#c5d1b9;color:#3b522a}
+[data-theme="light"] .timer-buttons .icon-button.play{background:#c6ed83;color:#233217;border-color:#b4d872}
+[data-theme="light"] .count-badge{border-color:#c6d1bb;color:#58684b;background:#f2f6ed}
+[data-theme="light"] .player-row{background:#f3f6ef}
+[data-theme="light"] .player-row.is-selected{background:var(--light-selected);border-color:#c0d5a4}
+[data-theme="light"] .row-actions button{background:#e8eedf;border-color:#c9d5bd;color:#465e33}
+[data-theme="light"] .row-actions button:hover{background:#d9e6ca}
+[data-theme="light"] .players-foot{border-color:var(--light-border)}
+[data-theme="light"] .players-foot strong{color:var(--text)}
+[data-theme="light"] .note-card{background:#edf3e5;border-color:var(--light-border)}
+[data-theme="light"] .note-card .note-icon{background:#dce9cd;color:#4b6834}
+[data-theme="light"] .note-card h3{color:#354a26}
+[data-theme="light"] .shortcut-note kbd{border-color:#c4d0b7;color:#4c6339;background:#fff}
+[data-theme="light"] .tiny-mark{color:#69864d}
+[data-theme="light"] .tabs{background:#fff}
+[data-theme="light"] .tabs button{color:var(--light-muted)}
+[data-theme="light"] .tabs button.active{background:#e2edD4;color:#355414}
+[data-theme="light"] :is(.game-card:hover,.template-card:hover){border-color:#9eb18b}
+[data-theme="light"] .game-card.current{border-color:#89a665}
+[data-theme="light"] .card-top .card-icon{background:#e6efdc;color:#4a6633}
+[data-theme="light"] .card-colors span{border-color:#fff}
+[data-theme="light"] .add-template{background:#f0f5e9;border-color:#b9cba5;color:#496236}
+[data-theme="light"] .add-template:hover{background:#e6efdc}
+[data-theme="light"] .empty-state{background:#f0f5e9;border-color:#c3d1b4}
+[data-theme="light"] .empty-state>svg{color:#58783c}
+[data-theme="light"] :is(input,select){background:#fff;border-color:#becdb0;color:var(--text)}
+[data-theme="light"] input::placeholder{color:#76846b}
+[data-theme="light"] label{color:#3c4e30}
+[data-theme="light"] .stat-value.negative{color:#a53727}
+[data-theme="light"] th{background:#f0f5e9}
+[data-theme="light"] :is(td,.event-row){border-color:#e0e7d8}
+[data-theme="light"] td.negative{color:#a53727}
+[data-theme="light"] .load-more{background:#edf4e3}
+[data-theme="light"] .progress-bar{background:#e0e8d6}
+[data-theme="light"] dialog{background:#fff;border-color:#c3d0b6;box-shadow:0 25px 100px #16210b30}
+[data-theme="light"] dialog::backdrop{background:#25331a52}
+[data-theme="light"] :is(.form-actions,.toggle-row,.template-chooser,.settings-footer){border-color:var(--light-border)}
+[data-theme="light"] .switch span{background:#b9c6ac}
+[data-theme="light"] .switch span::after{background:#fff}
+[data-theme="light"] .switch input:checked+span{background:#587b31}
+[data-theme="light"] .switch input:checked+span::after{background:#fff}
+[data-theme="light"] .settings-section h3{color:#556e40}
+[data-theme="light"] .settings-actions .button{background:#f0f5e9;border-color:#cad7bd}
+[data-theme="light"] .settings-actions .button:hover{background:#e4edd8}
+[data-theme="light"] .settings-actions .button.danger{color:#a12d23;background:#fff0ec;border-color:#e7b8b0}
+[data-theme="light"] .tip{background:#edf5e1;border-color:#c3d6ab;color:#45612f}
+[data-theme="light"] .presets button{background:#edf5e1;border-color:#c0d2a8;color:#45612f}
+[data-theme="light"] .presets button:hover{background:#dfeccb}
+[data-theme="light"] .alarm-symbol{background:#e2efcf;color:#527626}
+[data-theme="light"] .alarm-dialog p{color:#586e45}
+[data-theme="light"] .toast{background:#2f4720;color:#f1f9e8;box-shadow:0 8px 35px #15240a24}
+[data-theme="light"] .storage-warning{background:#fff0dc;color:#814213}
+[data-theme="light"] .settings-footer strong{color:#405b2b}
+[data-theme="light"] .theme-picker input:checked+span{background:#deebcd;color:#355414}
+[data-theme="light"] .theme-picker label:hover span{color:var(--text)}

@@ -5,6 +5,7 @@ An installable, color-based scorekeeper for 1–12 people. A buildless PWA with 
 ## Features
 
 - Select a player on the wheel; use +/−, keyboard shortcuts, or turn the ring to score.
+- Follow the system light/dark appearance by default, with saved Light and Dark overrides.
 - Edit names and colors; configure score step and negative scores.
 - Automatic browser-local saving of multiple games and their complete score histories.
 - Audit-friendly undo and per-color history summaries; export history to CSV.
