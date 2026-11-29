@@ -1,4 +1,5 @@
 const TURN = Math.PI * 2;
+export const DIAL_RADIUS = 171;
 export const ANGLE_PER_STEP = Math.PI / 12;
 
 export function beginDial(angle, score, step, allowNegative) {
@@ -20,11 +21,11 @@ export function moveDial(gesture, angle) {
 }
 
 export function dialArc(start, rotation) {
-  const point = angle => `${220 + 144 * Math.cos(angle)} ${220 + 144 * Math.sin(angle)}`;
+  const point = angle => `${220 + DIAL_RADIUS * Math.cos(angle)} ${220 + DIAL_RADIUS * Math.sin(angle)}`;
   if (Math.abs(rotation) < .001) return '';
   const direction = rotation > 0 ? 1 : 0;
   if (Math.abs(rotation) >= TURN - .001) {
-    return `M ${point(start)} A 144 144 0 1 ${direction} ${point(start + Math.PI)} A 144 144 0 1 ${direction} ${point(start)}`;
+    return `M ${point(start)} A ${DIAL_RADIUS} ${DIAL_RADIUS} 0 1 ${direction} ${point(start + Math.PI)} A ${DIAL_RADIUS} ${DIAL_RADIUS} 0 1 ${direction} ${point(start)}`;
   }
-  return `M ${point(start)} A 144 144 0 ${Math.abs(rotation) > Math.PI ? 1 : 0} ${direction} ${point(start + rotation)}`;
+  return `M ${point(start)} A ${DIAL_RADIUS} ${DIAL_RADIUS} 0 ${Math.abs(rotation) > Math.PI ? 1 : 0} ${direction} ${point(start + rotation)}`;
 }

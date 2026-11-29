@@ -1,17 +1,17 @@
 export const STORAGE_KEY = 'tally.app.v1';
 export const PALETTE = [
-  {name:'Coral',hex:'#ff766b'}, {name:'Amber',hex:'#efc45b'},
-  {name:'Lime',hex:'#c6ed83'}, {name:'Aqua',hex:'#79d5c6'},
-  {name:'Blue',hex:'#85b3f4'}, {name:'Violet',hex:'#bca0eb'},
-  {name:'Pink',hex:'#ee94c2'}, {name:'Orange',hex:'#f4a16b'},
-  {name:'Sky',hex:'#73cbe7'}, {name:'Mint',hex:'#8cdaa4'},
-  {name:'Lilac',hex:'#d6a8e8'}, {name:'Rose',hex:'#ef9da3'}
+  {name:'Blue',hex:'#009ed8'}, {name:'Red',hex:'#eb343a'},
+  {name:'Magenta',hex:'#ed00ed'}, {name:'Yellow',hex:'#f5df00'},
+  {name:'Green',hex:'#00d92f'}, {name:'Cyan',hex:'#00dadd'},
+  {name:'Orange',hex:'#ff8a00'}, {name:'Purple',hex:'#963baa'},
+  {name:'Lime',hex:'#65bd38'}, {name:'Amber',hex:'#ffbc00'},
+  {name:'Sky',hex:'#00a8e0'}, {name:'Pink',hex:'#f062a6'}
 ];
 export const DEFAULTS = {step:1,allowNegative:false,defaultMinutes:5,sound:true,vibration:true,theme:'system'};
 const validId = id => typeof id==='string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 export const uid = () => globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)+Date.now().toString(36);
 export function newTimer(minutes=5) { return {durationMs:minutes*60000,remainingMs:minutes*60000,endAt:null,finished:false,alarmed:false}; }
-export function makeGame({name='Game night',count=6,startingScore=0,players,settings=DEFAULTS,minutes=settings.defaultMinutes||5}={}) {
+export function makeGame({name='Game night',count=3,startingScore=0,players,settings=DEFAULTS,minutes=settings.defaultMinutes||5}={}) {
   const now=Date.now();
   return {id:uid(),name:name.trim()||'Untitled game',status:'active',createdAt:now,updatedAt:now,
     settings:{step:settings.step,allowNegative:settings.allowNegative},

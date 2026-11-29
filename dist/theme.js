@@ -11,7 +11,7 @@
     const resolved = preference === 'system' ? (system.matches ? 'dark' : 'light') : preference;
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#121313' : '#f5f7f2');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#000000' : '#ffffff');
   }
   system.addEventListener('change', () => { if (preference === 'system') apply(); });
   window.TallyTheme = { apply };

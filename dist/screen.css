@@ -1,0 +1,68 @@
+/* The scorekeeper is a single screen. All secondary tools live in the dialog. */
+:root{--ring:#242426;--screen-muted:#85858b}
+:root:not([data-theme="light"]){--bg:#000;--panel:#151517;--text:#f5f5f7}
+:root[data-theme="light"]{--bg:#fff;--ring:#e3e4e7;--screen-muted:#6c6d73}
+html{height:100%;overflow:hidden;overscroll-behavior:none}
+body{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:var(--bg)}
+body .app-header{height:56px;min-height:56px;flex:0 0 56px;width:100%;max-width:none;margin:0;padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));border:0;gap:0;display:flex;align-items:center;justify-content:space-between}
+.app-header .icon-button{width:44px;height:44px;border-radius:50%;border:1px solid #303034;background:#1b1b1e;color:#8b8b91;padding:9px}
+.app-header .icon-button:hover{background:#29292d;color:#b5b5bc}
+.app-header .icon-button svg{width:27px;height:27px;stroke-width:1.3}
+.app-header .settings-button svg{width:32px;height:32px}
+[data-theme="light"] .app-header .icon-button{background:#f0f0f3;border-color:#d7d8dd;color:#797a82}
+[data-theme="light"] .app-header .icon-button:hover{background:#e5e5eb;color:#494a51}
+#main{display:flex;align-items:stretch;justify-content:center;flex:1;min-height:0;min-width:0;max-width:none;width:100%;margin:0;padding:0;overflow:hidden;position:relative}
+.score-screen{--available:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 112px);--ring-size:min(calc(100vw - 28px),calc(var(--available) * .57),560px);display:grid;grid-template-rows:minmax(0,1.1fr) var(--ring-size) minmax(0,1fr) 48px;justify-items:center;align-items:center;width:100%;max-width:720px;height:100%;min-height:0;min-width:0;padding:0 0 4px;overflow:hidden}
+.score-bank{width:100%;height:100%;min-height:0;min-width:0;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));place-items:stretch;padding:0 20px;gap:0 8px;container-type:size}
+.score-value{display:flex;align-items:center;justify-content:center;color:var(--player);background:transparent;border:0;border-radius:8px;min-height:0;min-width:0;width:100%;height:100%;padding:0;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-weight:400;font-size:56px;font-size:clamp(10px,min(88px,calc(78cqh / var(--rows)),calc(90cqw / var(--fit-divisor))),88px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap;touch-action:manipulation;transition:opacity .12s}
+.score-value:active{opacity:.65}
+[data-theme="light"] .score-value{color:color-mix(in srgb,var(--player) 55%,#000)}
+.score-screen .dial-wrap{grid-row:2;position:relative;width:var(--ring-size);height:var(--ring-size);max-width:none;aspect-ratio:1;flex:none;margin:0;container-type:inline-size;overflow:visible;align-self:center}
+.score-screen .dial{position:absolute;inset:0;border-radius:50%;touch-action:none;cursor:grab}
+.score-screen .dial svg{width:100%;height:100%;overflow:visible}
+.score-screen .track{fill:none;stroke:var(--ring);stroke-width:98}
+.score-screen .drag-arc{fill:none;stroke:var(--player);stroke-width:98;stroke-linecap:round;opacity:.76;pointer-events:none}
+.score-screen .player-node{width:var(--node-size);height:var(--node-size);min-width:26px;min-height:26px;max-width:none;padding:0;border:0;border-radius:50%;background:transparent;transform:translate(-50%,-50%);touch-action:none;transition:opacity .12s;user-select:none;-webkit-user-select:none}
+.score-screen .player-node .node-dot,.score-screen .player-node.selected .node-dot,.score-screen .player-node.is-dragging .node-dot{width:100%;height:100%;border-radius:50%;box-shadow:none;transform:none;transition:none;background:var(--player)}
+.score-screen .player-node .node-dot::after{display:none}
+.score-screen .player-node:focus-visible{outline:2px solid var(--player);outline-offset:5px}
+.score-screen .dial-center{position:absolute;left:50%;top:50%;width:57%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.score-screen .big-score{opacity:0;line-height:1.1;margin:0;color:var(--player);font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-weight:400;font-size:clamp(14px,calc(90cqw / var(--digits,1)),96px);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.score-screen .is-dragging .big-score{opacity:1;color:var(--player)}
+[data-theme="light"] .score-screen .is-dragging .big-score{color:color-mix(in srgb,var(--player) 55%,#000)}
+.score-screen.is-scoring .score-value:not(.selected){opacity:.22}
+.score-screen .timer-panel{grid-row:4;min-height:0;height:44px;width:auto;max-width:100%;margin:0;padding:0;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;gap:14px;background:transparent;color:var(--screen-muted)}
+.score-screen .timer-value{width:94px;min-width:0;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:23px;font-weight:400;line-height:1.2;letter-spacing:1px;font-variant-numeric:tabular-nums;color:var(--screen-muted);padding:6px 0;background:transparent;border:0;border-radius:5px;white-space:nowrap}
+.score-screen .timer-panel .icon-button{width:34px;height:34px;background:transparent;border:0;border-radius:50%;color:var(--screen-muted)}
+.score-screen .timer-panel .icon-button:hover{color:var(--text);background:color-mix(in srgb,var(--text) 9%,transparent)}
+.score-screen .timer-panel .icon-button svg{width:18px;height:18px}
+.score-screen .timer-panel.is-running .timer-value,.score-screen .timer-value.expired{color:var(--text)}
+#main>.storage-warning{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:min(90%,480px);z-index:5;font-size:12px;margin:0}
+.toast{bottom:max(62px,calc(env(safe-area-inset-bottom) + 55px))}
+
+/* Dialogs scroll internally; the score screen stays in place behind them. */
+dialog{overscroll-behavior:contain;max-height:calc(100dvh - 28px);max-width:calc(100vw - 24px)}
+dialog.library{width:780px;padding:24px;max-height:calc(100dvh - 28px)}
+dialog.library>.modal-heading{margin-bottom:18px}
+.library-tabs{margin:0 0 15px;padding:4px;display:flex;gap:4px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.library-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;padding:11px 8px;border-radius:5px;font-size:14px;color:var(--muted)}
+.library-tabs button svg{width:16px;height:16px}
+.library-tabs button.active{background:var(--panel2);color:var(--text)}
+.library-tools{display:flex;align-items:center;gap:8px;margin-bottom:24px}
+.library-tools .button{margin-right:auto}
+.library-tools .undo{font-size:14px;padding:0;gap:0}
+.library-tools .undo svg{width:18px;height:18px}
+.library-content .page-heading{margin-bottom:18px;gap:10px}
+.library-content .eyebrow,.library-content .page-intro,.library-content .toolbar>.card-meta{display:none}
+.library-content h1{font-size:23px;letter-spacing:-.6px}
+.library-content .heading-actions .button{height:36px;width:36px;padding:8px;font-size:0;gap:0}
+.library-content .game-grid,.library-content .template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.library-content .game-card,.library-content .template-card{padding:18px}
+.quick-score{text-align:center;color:var(--player);padding:10px 0}
+#quick-score-value{font:400 72px/1.2 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-3px;overflow-wrap:anywhere}
+.quick-score-buttons{display:flex;justify-content:center;gap:20px;margin:22px 0 6px}
+.quick-score-buttons .button{font-size:20px;min-width:100px;padding:15px;color:var(--player)}
+[data-theme="light"] .quick-score{color:color-mix(in srgb,var(--player) 55%,#000)}
+[data-theme="light"] .quick-score-buttons .button{color:color-mix(in srgb,var(--player) 55%,#000)}
+@media(max-width:520px){dialog.library{padding:20px}.library-content .game-grid,.library-content .template-grid{grid-template-columns:1fr}.library-tools{gap:6px}.library-tools .icon-button{width:35px;height:35px}.library-tools .button{font-size:13px;padding:9px 12px}.library-tabs button{font-size:13px}.score-bank{padding:0 16px;gap:0 6px}}
+@media(max-height:550px) and (min-aspect-ratio:11/10){body .app-header{height:48px;min-height:48px;flex-basis:48px}.app-header .icon-button{width:36px;height:36px;padding:7px}.app-header .icon-button svg{width:24px;height:24px}.app-header .settings-button svg{width:28px;height:28px}.score-screen{--ring-size:min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 90px),40vw,560px);grid-template-columns:minmax(0,1fr) var(--ring-size) minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40px;max-width:1100px;padding:0 8px}.score-bank-top{grid-area:1/1}.score-screen .dial-wrap{grid-area:1/2}.score-bank-bottom{grid-area:1/3}.score-screen .timer-panel{grid-area:2/1/3/4;height:36px}.score-bank{padding:8px;gap:4px}.score-value{font-size:clamp(10px,min(76px,calc(78cqh / var(--rows)),calc(90cqw / var(--fit-divisor))),76px)}}

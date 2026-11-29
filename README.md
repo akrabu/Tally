@@ -4,6 +4,8 @@ An installable, color-based scorekeeper for 1–12 people. A buildless PWA with 
 
 ## Features
 
+The main view is one viewport: two corner controls, large colored totals, a draggable ring, and a compact timer. History, games, templates, settings, and manual scoring open in dialogs. The page body does not scroll; longer management dialogs scroll internally. Portrait and landscape layouts accommodate 1–12 players. New scorecards default to three vivid colors; existing saved player colors and scores are preserved.
+
 - Drag any player’s colored dot clockwise around the ring to add, or counterclockwise to subtract. The dot and colored trail follow the pointer, with a live change preview. Release to save one history entry; canceled gestures discard the preview. Taps, +/− buttons, and keyboard shortcuts also work.
 - Follow the system light/dark appearance by default, with saved Light and Dark overrides.
 - Edit names and colors; configure score step and negative scores.
@@ -24,6 +26,6 @@ The countdown derives remaining time from a saved end timestamp, so interval thr
 
 Serve `dist/` as static files. The hosting manifest selects that directory. No build step is required.
 
-Run `node tests.mjs` for core scoring, persistence, backup validation, and timer checks. JavaScript syntax was checked with `node --check`. Additional DOM interaction checks were run in a temporary Happy DOM fixture for navigation, forms, scoring, template creation, game switching, and timer alarm dismissal. Managed preview could not start because the local port was blocked, so real-browser visual and device audio verification remain unverified.
+Run `node tests.mjs` for core scoring, persistence, backup validation, and timer checks. JavaScript syntax was checked with `node --check`. Additional DOM interaction checks were run in temporary Happy DOM fixtures for the single-screen layout structure, overlays, 1–12 player configurations, direct circular dragging, forms, template creation, game switching, and timer alarm dismissal. Managed preview could not start because the local port was blocked, so real-browser visual and device audio verification remain unverified.
 
 Fonts: DM Sans and Manrope, licensed under SIL Open Font License. License copies are included in `dist/fonts/`.
