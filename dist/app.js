@@ -1,5 +1,5 @@
 import {STORAGE_KEY,PALETTE,DEFAULTS,uid,makeGame,initialState,scoreChange,lastUndoable,undoLast,remaining,newTimer,validSettings,validateState,allPlayers,addPlayers,removePlayers,editPlayer} from './model.js';
-import {beginDial,moveDial,DIAL_RADIUS} from './dial.js';
+import {beginDial,moveDial,dialTrail,DIAL_RADIUS} from './dial.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -510,14 +510,9 @@ function showDrag(){
  const movement=g.rotation-(d.previousRotation||0);
  if(movement){
   const direction=Math.sign(movement);
-  d.trailLength=Math.min(Math.PI*1.6,(direction===d.trailDirection?d.trailLength:0)+Math.abs(movement));
-  d.trailDirection=direction;
+  d.trailSweep=Math.sign(d.trailSweep)===direction?d.trailSweep+movement:movement;
   d.previousRotation=g.rotation;
-  const head=angle+Math.PI/2;
-  const start=direction>0?head-d.trailLength:head;
-  const first=direction>0?'transparent':'var(--player)';
-  const last=direction>0?'var(--player)':'transparent';
-  d.wrap.querySelector('.dial-trail').style.backgroundImage=`conic-gradient(from ${start}rad, ${first} 0rad, ${last} ${d.trailLength}rad, transparent ${d.trailLength}rad)`;
+  d.wrap.querySelector('.dial-trail').style.setProperty('--trail-image',dialTrail(angle,d.trailSweep));
  }
  updateScoreElements(false,{id:d.id,score:g.score,delta:g.delta});
  const hint=$('.drag-hint');hint.textContent=`Release to save · Score ${fmt(g.score)}`;
@@ -527,7 +522,7 @@ function finishDrag(commit){
  const d=drag;drag=null;
  d.wrap.classList.remove('is-dragging');d.wrap.closest('.score-screen')?.classList.remove('is-scoring');d.node.classList.remove('is-dragging');
  d.node.style.left=d.homeLeft;d.node.style.top=d.homeTop;
- d.wrap.querySelector('.dial-trail').style.backgroundImage='none';
+ d.wrap.querySelector('.dial-trail').style.removeProperty('--trail-image');
  const hint=$('.drag-hint');if(hint)hint.innerHTML=ic('round')+(game().status==='completed'?'Game complete':'Drag a color to score');
  try{if(d.wrap.hasPointerCapture(d.pointerId))d.wrap.releasePointerCapture(d.pointerId);}catch{}
  if(commit&&d.moved&&d.gesture.delta!==0){writeAction(()=>adjust(d.id,d.gesture.delta),d.node);}else updateScoreElements(false);

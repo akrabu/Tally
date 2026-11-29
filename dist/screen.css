@@ -125,5 +125,11 @@ dialog.library>.modal-heading{margin-bottom:18px}
 
 .dial-wrap .player-count-button{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;border:2px dotted var(--screen-muted);border-radius:50%;background:var(--bg);color:var(--text);font-size:18px;z-index:2}
 .dial-wrap.is-dragging .player-count-button{visibility:hidden}
-.dial-trail{position:absolute;inset:0;pointer-events:none;border-radius:50%;mask-image:radial-gradient(circle closest-side,transparent 55%,black 56%);-webkit-mask-image:radial-gradient(circle closest-side,transparent 55%,black 56%)}
+.score-screen .player-node.is-dragging{width:calc(100% * 98 / 440);height:calc(100% * 98 / 440);min-width:0;min-height:0}
+.dial-trail{
+ --trail-cap-radius:calc(100cqw * 49 / 440);
+ --trail-mask:radial-gradient(circle closest-side,transparent calc(55.45% - .5px),black calc(55.45% + .5px));
+ position:absolute;inset:0;pointer-events:none;border-radius:50%;background-image:var(--trail-image,none);
+ -webkit-mask-image:var(--trail-mask);mask-image:var(--trail-mask)
+}
 .dot-name{position:absolute;left:50%;top:100%;transform:translateX(-50%);max-width:min(26cqw,140px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;font-size:clamp(11px,3.3cqw,16px);line-height:1.3;color:var(--text);background:var(--bg);padding:0 3px;border-radius:3px}

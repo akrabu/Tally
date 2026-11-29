@@ -1,4 +1,4 @@
-const CACHE='tally-v11';
+const CACHE='tally-v12';
 const SHELL=['./','./styles.css','./themes.css','./screen.css','./app.js','./theme.js','./model.js','./dial.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./fonts/dm-sans-400.woff','./fonts/dm-sans-500.woff','./fonts/dm-sans-600.woff','./fonts/dm-sans-700.woff','./fonts/manrope-400.woff','./fonts/manrope-500.woff','./fonts/manrope-600.woff','./fonts/manrope-700.woff','./fonts/manrope-800.woff'];
 
 const shellByPath=new Map(SHELL.map(path=>[new URL(path,self.location).pathname,path]));
