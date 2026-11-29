@@ -111,7 +111,31 @@ function choosePlayerCount(count,gameId){
  if(count===g.players.length){closeModal();return;}
  if(count>g.players.length){try{const added=addPlayers(g,count);save();closeModal();render();toast(`Added ${added.length} player${added.length===1?'':'s'} at zero.`);}catch(e){toast(e.message);}return;}
  if(!Number.isInteger(count)||count<1)return;
+ if(count===1){openSoloPlayerConfirmation(g);return;}
  pendingRemoval={gameId:g.id,target:count,ids:[]};openRemovalSelection();
+}
+function openSoloPlayerConfirmation(g){
+ const keepId=player().id;
+ const dots=g.players.map(p=>`
+  <label class="solo-player" style="--player:${p.color}">
+   <input type="radio" name="keep-player" value="${p.id}" ${p.id===keepId?'checked':''}>
+   <span class="solo-player-card">
+    <span class="player-dot" aria-hidden="true"></span>
+    <span class="solo-player-name">${esc(p.name)}</span>
+    <span class="solo-player-score">${fmt(p.score)}<span class="sr-only"> points</span></span>
+   </span>
+  </label>`).join('');
+ openModal(`${modalHeader('Switch to one player?','The selected dot stays. Everyone’s scores and history stay saved.')}
+  <form id="solo-player-form" data-game-id="${g.id}">
+   <fieldset class="solo-player-grid" style="--columns:${Math.min(g.players.length,4)}">
+    <legend class="sr-only">Player to keep</legend>${dots}
+   </fieldset>
+   <div class="form-actions">
+    <button type="button" class="button secondary" data-action="player-count">Back</button>
+    <button type="submit" class="button primary">Keep one player</button>
+   </div>
+  </form>`);
+ modal.querySelector('input[name="keep-player"]:checked').focus({preventScroll:true});
 }
 function openRemovalSelection(){
  const pending=pendingRemoval,g=game();if(!pending||g.id!==pending.gameId)return;
@@ -135,7 +159,16 @@ function reviewPlayerRemoval(){
 function confirmPlayerRemoval(){
  const pending=pendingRemoval,g=game();
  if(!pending||g.id!==pending.gameId||pending.ids.length!==g.players.length-pending.target){toast('Players changed. Please choose again.');openPlayerCount();return;}
- try{const removed=removePlayers(g,pending.ids);if(!g.players.some(p=>p.id===selectedId))selectedId=null;historyPlayer='all';save();closeModal();render();toast(`Removed ${removed.length} player${removed.length===1?'':'s'}. History kept.`);}catch(e){toast(e.message);}
+ applyPlayerRemoval(g,pending.ids);
+}
+function applyPlayerRemoval(g,ids){
+ try{
+  const removed=removePlayers(g,ids);
+  if(!g.players.some(p=>p.id===selectedId))selectedId=null;
+  historyPlayer='all';
+  save();closeModal();render();
+  toast(`Removed ${removed.length} player${removed.length===1?'':'s'}. History kept.`);
+ }catch(e){toast(e.message);}
 }
 
 function renderGames(){const games=state.games.filter(g=>gameFilter==='all'||g.status===gameFilter).sort((a,b)=>b.updatedAt-a.updatedAt);
@@ -262,6 +295,15 @@ document.addEventListener('input',e=>{
  if(e.target.name==='color')$('#player-editor-color-value').textContent=e.target.value.toUpperCase();
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=new FormData(f);
+ if(f.id==='solo-player-form'){
+  const g=game(),keepId=fd.get('keep-player');
+  const shownIds=new Set([...f.querySelectorAll('[name="keep-player"]')].map(input=>input.value));
+  if(g.id!==f.dataset.gameId||g.status!=='active'||!shownIds.has(keepId)||shownIds.size!==g.players.length||g.players.some(p=>!shownIds.has(p.id))){
+   closeModal();toast('Players changed. Open the player count again.');return;
+  }
+  applyPlayerRemoval(g,g.players.filter(p=>p.id!==keepId).map(p=>p.id));
+  return;
+ }
  if(f.id==='player-editor-form'){
   if(!f.reportValidity())return;
   const g=game(),p=g.players.find(p=>p.id===f.dataset.playerId);
