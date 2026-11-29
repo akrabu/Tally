@@ -3,22 +3,38 @@
  --ring:#242426;--screen-muted:#85858b;
  --safe-top:env(safe-area-inset-top,0px);
  --safe-bottom:env(safe-area-inset-bottom,0px);
+ --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+ --app-viewport-height:100vh;
  --board-top:var(--safe-top);
  --drawer-top:0px;--drawer-bottom:0px;--drawer-left:0px;--drawer-right:0px;
 }
 @media(display-mode:standalone){
  :root{
   --drawer-top:var(--safe-top);--drawer-bottom:var(--safe-bottom);
-  --drawer-left:env(safe-area-inset-left,0px);--drawer-right:env(safe-area-inset-right,0px);
+  --drawer-left:var(--safe-left);--drawer-right:var(--safe-right);
  }
 }
 @media(display-mode:standalone) and (orientation:portrait){
  :root{--board-top:calc(var(--safe-top) + 14px)}
 }
+@supports(height:100dvh){
+ :root{--app-viewport-height:100dvh}
+ :root[data-ios-standalone]{
+  /* iOS can report the dynamic height with the overlaid status area removed. */
+  --app-viewport-height:min(100vh,calc(100dvh + var(--safe-top)));
+  --ios-header-clearance:clamp(0px,calc(100dvh - 620px),32px);
+ }
+}
+:root[data-ios-standalone]{
+ --board-top:calc(var(--safe-top) + var(--ios-header-clearance,0px));
+ --drawer-top:var(--board-top);--drawer-bottom:var(--safe-bottom);
+ --drawer-left:var(--safe-left);--drawer-right:var(--safe-right);
+ height:var(--app-viewport-height);
+}
 :root:not([data-theme="light"]){--bg:#000;--panel:#151517;--text:#f5f5f7}
 :root[data-theme="light"]{--bg:#fff;--ring:#e3e4e7;--screen-muted:#6c6d73}
-html{height:100%;overflow:hidden;overscroll-behavior:none}
-body{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;padding:var(--board-top) 0 var(--safe-bottom);background:var(--bg)}
+html{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+body{height:var(--app-viewport-height);min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;padding:var(--board-top) 0 var(--safe-bottom);background:var(--bg)}
 body .app-header{height:56px;min-height:56px;flex:0 0 56px;width:100%;max-width:none;margin:0;padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));border:0;gap:0;display:flex;align-items:center;justify-content:space-between}
 .app-header .icon-button{width:44px;height:44px;border-radius:50%;border:1px solid #303034;background:#1b1b1e;color:#8b8b91;padding:9px}
 .app-header .icon-button:hover{background:#29292d;color:#b5b5bc}
@@ -27,7 +43,7 @@ body .app-header{height:56px;min-height:56px;flex:0 0 56px;width:100%;max-width:
 [data-theme="light"] .app-header .icon-button{background:#f0f0f3;border-color:#d7d8dd;color:#797a82}
 [data-theme="light"] .app-header .icon-button:hover{background:#e5e5eb;color:#494a51}
 #main{display:flex;align-items:stretch;justify-content:center;flex:1;min-height:0;min-width:0;max-width:none;width:100%;margin:0;padding:0;overflow:hidden;position:relative}
-.score-screen{--available:calc(100dvh - var(--board-top) - var(--safe-bottom) - 112px);--ring-size:min(calc(100vw - 28px),calc(var(--available) * .57),560px);display:grid;grid-template-rows:minmax(0,1.1fr) var(--ring-size) minmax(0,1fr) 48px;justify-items:center;align-items:center;width:100%;max-width:720px;height:100%;min-height:0;min-width:0;padding:0 0 4px;overflow:hidden}
+.score-screen{--available:calc(var(--app-viewport-height) - var(--board-top) - var(--safe-bottom) - 112px);--ring-size:min(calc(100vw - 28px),calc(var(--available) * .57),560px);display:grid;grid-template-rows:minmax(0,1.1fr) var(--ring-size) minmax(0,1fr) 48px;justify-items:center;align-items:center;width:100%;max-width:720px;height:100%;min-height:0;min-width:0;padding:0 0 4px;overflow:hidden}
 .score-bank{width:100%;height:100%;min-height:0;min-width:0;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));place-items:stretch;padding:0 20px;gap:0 8px;container-type:size}
 .score-value{display:flex;align-items:center;justify-content:center;color:var(--player);background:transparent;border:0;border-radius:8px;min-height:0;min-width:0;width:100%;height:100%;padding:0;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-weight:400;font-size:56px;font-size:clamp(10px,min(88px,calc(78cqh / var(--rows)),calc(90cqw / var(--fit-divisor))),88px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap;touch-action:manipulation;transition:opacity .12s}
 .score-value:active{opacity:.65}
@@ -60,13 +76,13 @@ dialog{
  --dialog-top:max(14px,var(--drawer-top));--dialog-bottom:max(14px,var(--drawer-bottom));
  --dialog-left:max(12px,var(--drawer-left));--dialog-right:max(12px,var(--drawer-right));
  position:fixed;inset:var(--dialog-top) var(--dialog-right) var(--dialog-bottom) var(--dialog-left);
- overscroll-behavior:contain;max-height:calc(100dvh - var(--dialog-top) - var(--dialog-bottom));
+ overscroll-behavior:contain;max-height:calc(var(--app-viewport-height) - var(--dialog-top) - var(--dialog-bottom));
  max-width:calc(100vw - var(--dialog-left) - var(--dialog-right));
 }
 dialog.drawer{
  --settings-gutter:30px;
  inset:var(--drawer-top) var(--drawer-right) var(--drawer-bottom) var(--drawer-left);
- height:calc(100dvh - var(--drawer-top) - var(--drawer-bottom));max-height:none;
+ height:calc(var(--app-viewport-height) - var(--drawer-top) - var(--drawer-bottom));max-height:none;
  max-width:calc(100vw - var(--drawer-left) - var(--drawer-right));padding:0;overflow:hidden;
 }
 dialog.drawer[open]{display:flex;flex-direction:column}
@@ -98,7 +114,7 @@ dialog.library>.modal-heading{margin-bottom:18px}
 [data-theme="light"] .quick-score{color:color-mix(in srgb,var(--player) 55%,#000)}
 [data-theme="light"] .quick-score-buttons .button{color:color-mix(in srgb,var(--player) 55%,#000)}
 @media(max-width:520px){dialog.library{padding:20px}.library-content .game-grid,.library-content .template-grid{grid-template-columns:1fr}.library-tools{gap:6px}.library-tools .icon-button{width:35px;height:35px}.library-tools .button{font-size:13px;padding:9px 12px}.library-tabs button{font-size:13px}.score-bank{padding:0 16px;gap:0 6px}}
-@media(max-height:550px) and (min-aspect-ratio:11/10){body .app-header{height:48px;min-height:48px;flex-basis:48px}.app-header .icon-button{width:36px;height:36px;padding:7px}.app-header .icon-button svg{width:24px;height:24px}.app-header .settings-button svg{width:28px;height:28px}.score-screen{--ring-size:min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 90px),40vw,560px);grid-template-columns:minmax(0,1fr) var(--ring-size) minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40px;max-width:1100px;padding:0 8px}.score-bank-top{grid-area:1/1}.score-screen .dial-wrap{grid-area:1/2}.score-bank-bottom{grid-area:1/3}.score-screen .timer-panel{grid-area:2/1/3/4;height:36px}.score-bank{padding:8px;gap:4px}.score-value{font-size:clamp(10px,min(76px,calc(78cqh / var(--rows)),calc(90cqw / var(--fit-divisor))),76px)}}
+@media(max-height:550px) and (min-aspect-ratio:11/10){body .app-header{height:48px;min-height:48px;flex-basis:48px}.app-header .icon-button{width:36px;height:36px;padding:7px}.app-header .icon-button svg{width:24px;height:24px}.app-header .settings-button svg{width:28px;height:28px}.score-screen{--ring-size:min(calc(var(--app-viewport-height) - var(--board-top) - var(--safe-bottom) - 90px),40vw,560px);grid-template-columns:minmax(0,1fr) var(--ring-size) minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40px;max-width:1100px;padding:0 8px}.score-bank-top{grid-area:1/1}.score-screen .dial-wrap{grid-area:1/2}.score-bank-bottom{grid-area:1/3}.score-screen .timer-panel{grid-area:2/1/3/4;height:36px}.score-bank{padding:8px;gap:4px}.score-value{font-size:clamp(10px,min(76px,calc(78cqh / var(--rows)),calc(90cqw / var(--fit-divisor))),76px)}}
 
 /* Small player tools keep the score surface uncluttered. */
 .app-header .player-count-button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:62px;height:44px;padding:8px 10px;border:0;border-radius:20px;background:transparent;color:var(--screen-muted);font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
