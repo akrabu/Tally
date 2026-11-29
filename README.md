@@ -9,7 +9,7 @@ The main view is one viewport: two corner controls, a centered player-count shor
 - Drag any player’s colored dot clockwise around the ring to add, or counterclockwise to subtract. The dot and colored trail follow the pointer, with a live change preview. Release to save one history entry; canceled gestures discard the preview. Taps, +/− buttons, and keyboard shortcuts also work.
 - Follow the system light/dark appearance by default, with saved Light and Dark overrides.
 - Tap a colored dot to edit its name, exact score, or color. Save applies the edit together; Cancel leaves the game unchanged. Manual scores create undoable score history, while renaming and recoloring preserve earlier event details.
-- Tap the centered player count to choose 1–12. New dots receive fresh identities and zero scores. Reducing the count requires selecting the departing players and confirming removal; their scores and history remain archived and available to undo and export.
+- Tap the centered player count to choose 1–12. New dots receive fresh identities and zero scores. When switching to one player, every dot is shown and the current dot is preselected. For other reductions, choose the departing players and confirm. Removed players remain available in history, undo, and exports.
 - Configure score step and negative scores.
 - Automatic browser-local saving of multiple games and their complete score histories.
 - Audit-friendly undo and per-color history summaries; export history to CSV.
@@ -20,14 +20,14 @@ The main view is one viewport: two corner controls, a centered player-count shor
 
 ## Data and timer behavior
 
-Data lives in localStorage on the current device/browser. Export a full backup to transfer games or protect against cleared browser storage. Completed games remain saved and can be reopened. Optional archivedPlayers records preserve removed players; old saves without this field load with an empty archive. Normal scoring targets current players, and score undo can still target removed players.
+Data lives in localStorage on the current device/browser. Export a full backup to transfer games or protect against cleared browser storage. An unreadable on-device save stays available to download in Settings until a valid backup is explicitly restored. If storage fills up, export the in-memory session before closing. Completed games remain saved and can be reopened. Optional archivedPlayers records preserve removed players; old saves without this field load with an empty archive. Normal scoring targets current players, and score undo can still target removed players.
 
-The countdown derives remaining time from a saved end timestamp, so interval throttling and page refreshes do not accumulate drift. The alarm needs an open app, user-enabled sound, and a browser able to run audio. Mobile operating systems may suspend a background or locked app; an overdue alarm is shown on return. No background notification guarantee is made.
+The countdown derives remaining time from a saved end timestamp, so interval throttling and page refreshes do not accumulate drift. The alarm needs an open app, user-enabled sound, and a browser able to run audio. Mobile operating systems may suspend a background or locked app; an overdue alarm is shown on return. An alarm that arrives during editing opens above the draft. No background notification guarantee is made.
 
 ## Development and checks
 
 Serve `dist/` as static files. The hosting manifest selects that directory. No build step is required.
 
-Run `node tests.mjs` for core scoring, persistence, backup validation, and timer checks. JavaScript syntax was checked with `node --check`. Additional DOM interaction checks were run in temporary Happy DOM fixtures for the single-screen layout structure, overlays, 1–12 player configurations, direct circular dragging, forms, tap-versus-drag editing, exact manual scores, confirmed roster removal, archived history, concurrent score changes, template creation, game switching, and timer alarm dismissal. Managed preview could not start because the local port was blocked, so real-browser visual and device audio verification remain unverified.
+Run `node tests.mjs` for core scoring, persistence, backup validation, timer boundaries, and a seeded sequence of 1,800 mixed player and scoring actions. JavaScript syntax was checked with `node --check`. Additional DOM interaction checks were run in temporary Happy DOM fixtures for the single-screen layout structure, overlays, 1–12 player configurations, direct circular dragging, forms, tap-versus-drag editing, exact manual scores, confirmed roster removal, archived history, concurrent score changes, template creation, game switching, and timer alarm dismissal. Managed preview could not start because the local port was blocked, so real-browser visual and device audio verification remain unverified.
 
 Fonts: DM Sans and Manrope, licensed under SIL Open Font License. License copies are included in `dist/fonts/`.

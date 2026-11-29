@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tally">
+  <meta name="application-name" content="Tally">
   <title>Tally — Every point counts.</title>
   <script src="./theme.js"></script>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -26,6 +27,7 @@
   </header>
   <main id="main"></main>
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <dialog id="alarm-layer" class="alarm-layer" aria-labelledby="alarm-title"></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="sr-only" id="score-announcement" role="status" aria-live="polite"></div>
   <input type="file" accept="application/json,.json" id="import-file" hidden>

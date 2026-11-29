@@ -26,4 +26,47 @@ test('removing selected players retains history, identities, and the timer',()=>
 test('adding dots always creates new zero-score identities, even when a color is reused',()=>{const g=makeGame({startingScore:100}),p=g.players[1];scoreChange(g,p.id,5);removePlayers(g,[p.id]);const [added]=addPlayers(g,3);assert.notEqual(added.id,p.id);assert.equal(added.color,p.color);assert.equal(added.score,0);assert.equal(added.startScore,0);assert.equal(g.archivedPlayers[0].score,105);assert.equal(g.players[0].score,100);});
 test('roster limits and completed games reject invalid mutations',()=>{const g=makeGame(),before=JSON.stringify(g);for(const ids of [[],[g.players[0].id,g.players[0].id],g.players.map(p=>p.id),['missing']]){assert.throws(()=>removePlayers(g,ids));assert.equal(JSON.stringify(g),before);}assert.throws(()=>addPlayers(g,13));g.status='completed';assert.throws(()=>addPlayers(g,4));assert.throws(()=>removePlayers(g,[g.players[0].id]));assert.throws(()=>editPlayer(g,g.players[0].id,{name:'Changed',color:'#123456',score:1}));});
 test('backups preserve removed players and legacy saves default to an empty archive',()=>{const s=initialState(),g=s.games[0],p=g.players[1];scoreChange(g,p.id,6);removePlayers(g,[p.id]);assert.deepEqual(validateState(JSON.parse(JSON.stringify(s))),s);assert.equal(allPlayers(g).length,3);const legacy=initialState();delete legacy.games[0].archivedPlayers;assert.deepEqual(validateState(legacy).games[0].archivedPlayers,[]);g.archivedPlayers[0].id=g.players[0].id;assert.throws(()=>validateState(s));});
+
+
+test('switching off negatives keeps drag and button scoring consistent below zero',()=>{
+ const g=makeGame({startingScore:-8}),p=g.players[0],dial=beginDial(0,-8,2,false);
+ moveDial(dial,-Math.PI/6);assert.equal(dial.score,-8);assert.equal(scoreChange(g,p.id,-4),null);
+ moveDial(dial,Math.PI/12);assert.equal(dial.score,-6);assert.equal(scoreChange(g,p.id,2).after,dial.score);
+});
+test('clock rollback cannot extend a timer beyond its duration',()=>{
+ const t=newTimer(1/60);t.endAt=4000;assert.equal(remaining(t,-5000),1000);assert.equal(remaining(t,3500),500);
+});
+test('invalid dates, color types and inconsistent score ledgers are rejected',()=>{
+ const s=initialState(),g=s.games[0],p=g.players[0];scoreChange(g,p.id,3);undoLast(g);
+ for(const mutate of [
+  g=>g.players[0].color=['#000000'],g=>g.history[0].at=1e16,g=>g.history[1].id=g.history[0].id,
+  g=>g.history[1].undoOf='missing',g=>g.players[0].score=3,g=>g.history[0].color=['#ffffff']
+ ]){const copy=structuredClone(s);mutate(copy.games[0]);assert.throws(()=>validateState(copy));}
+});
+test('a large library created by the app still restores',()=>{
+ const s=initialState();s.games.push(...Array.from({length:1000},()=>makeGame({count:1})));
+ assert.deepEqual(validateState(s),s);
+});
+test('duplicate template ids cannot point two cards at the same template',()=>{
+ const s=initialState(),g=s.games[0],t={id:'rematch',name:'Rematch',players:g.players,settings:g.settings,startingScore:0,minutes:1};
+ s.templates=[t,structuredClone(t)];assert.throws(()=>validateState(s));
+});
+test('mixed scoring, roster and editing actions survive repeated save and restore',()=>{
+ let seed=42011;
+ const index=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n);};
+ let state=initialState();
+ for(let turn=0;turn<1800;turn++){
+  const g=state.games[0],p=g.players[index(g.players.length)];
+  switch(index(7)){
+   case 0: if(g.players.length<12)addPlayers(g,g.players.length+1);break;
+   case 1: if(g.players.length>1)removePlayers(g,[p.id]);break;
+   case 2: editPlayer(g,p.id,{name:'Player '+index(12),score:index(100),color:p.color});break;
+   case 3: g.settings.allowNegative=!g.settings.allowNegative;break;
+   case 4: undoLast(g);break;
+   default: scoreChange(g,p.id,index(21)-10);
+  }
+  if(turn%50===0)state=validateState(JSON.parse(JSON.stringify(state)));
+ }
+ assert.deepEqual(validateState(state),state);
+});
 console.log(`${tests} checks passed.`);

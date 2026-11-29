@@ -13,7 +13,9 @@
     document.documentElement.style.colorScheme = resolved;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#000000' : '#ffffff');
   }
-  system.addEventListener('change', () => { if (preference === 'system') apply(); });
+  const systemChanged=()=>{if(preference==='system')apply();};
+  if(system.addEventListener)system.addEventListener('change',systemChanged);
+  else system.addListener(systemChanged);
   window.TallyTheme = { apply };
   apply(preference);
 })();
