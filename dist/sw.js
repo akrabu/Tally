@@ -1,14 +1,17 @@
-const CACHE='tally-v10';
-const SHELL=['./','./index.html','./styles.css','./themes.css','./screen.css','./app.js','./theme.js','./model.js','./dial.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./fonts/dm-sans-400.woff','./fonts/dm-sans-500.woff','./fonts/dm-sans-600.woff','./fonts/dm-sans-700.woff','./fonts/manrope-400.woff','./fonts/manrope-500.woff','./fonts/manrope-600.woff','./fonts/manrope-700.woff','./fonts/manrope-800.woff'];
+const CACHE='tally-v11';
+const SHELL=['./','./styles.css','./themes.css','./screen.css','./app.js','./theme.js','./model.js','./dial.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./fonts/dm-sans-400.woff','./fonts/dm-sans-500.woff','./fonts/dm-sans-600.woff','./fonts/dm-sans-700.woff','./fonts/manrope-400.woff','./fonts/manrope-500.woff','./fonts/manrope-600.woff','./fonts/manrope-700.woff','./fonts/manrope-800.woff'];
 
 const shellByPath=new Map(SHELL.map(path=>[new URL(path,self.location).pathname,path]));
+
+// The host redirects /index.html to /. Serve both from the canonical cached page.
+shellByPath.set(new URL('./index.html',self.location).pathname,'./');
 
 async function installShell(){
  const cache=await caches.open(CACHE);
  await Promise.all(SHELL.map(async path=>{
   const response=await fetch(new URL(path,self.location),{cache:'reload',redirect:'error'});
   if(!response.ok)throw new Error('Could not cache '+path);
-  if(path==='./'||path==='./index.html'){
+  if(path==='./'){
    if(!(await response.clone().text()).includes('<meta name="application-name" content="Tally">'))throw new Error('Unexpected app shell');
   }else if((response.headers.get('Content-Type')||'').includes('text/html'))throw new Error('Unexpected asset content');
   await cache.put(path,response);

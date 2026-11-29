@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkOfflineLaunch} from './tests/offline.mjs';
 import {PALETTE,DEFAULTS,initialState,makeGame,scoreChange,undoLast,remaining,newTimer,validateState,validSettings,allPlayers,addPlayers,removePlayers,editPlayer} from './dist/model.js';
 import {beginDial,moveDial} from './dist/dial.js';
 let tests=0;
@@ -44,6 +45,16 @@ test('switching off negatives keeps drag and button scoring consistent below zer
  moveDial(dial,-Math.PI/6);assert.equal(dial.score,-8);assert.equal(scoreChange(g,p.id,-4),null);
  moveDial(dial,-Math.PI/12);assert.equal(dial.score,-6);assert.equal(scoreChange(g,p.id,2).after,dial.score);
 });
+test('a drag that recovers a negative score stops at zero when reversed',()=>{
+ for(const start of [-10,-7]){
+  const dial=beginDial(0,start,5,true);
+  moveDial(dial,Math.PI/3);assert(dial.score>0);
+  moveDial(dial,0);assert.equal(dial.score,0);
+  const stop=dial.rotation;
+  moveDial(dial,-Math.PI/4);assert.equal(dial.score,0);assert.equal(dial.rotation,stop);
+  moveDial(dial,0);assert(dial.score>0);
+ }
+});
 test('clock rollback cannot extend a timer beyond its duration',()=>{
  const t=newTimer(1/60);t.endAt=4000;assert.equal(remaining(t,-5000),1000);assert.equal(remaining(t,3500),500);
 });
@@ -80,4 +91,7 @@ test('mixed scoring, roster and editing actions survive repeated save and restor
  }
  assert.deepEqual(validateState(state),state);
 });
+await checkOfflineLaunch();
+tests++;
+console.log('PASS install through the canonical URL and launch offline');
 console.log(`${tests} checks passed.`);

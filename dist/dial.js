@@ -12,7 +12,8 @@ export function moveDial(gesture, angle) {
   if (difference > Math.PI) difference -= TURN;
   if (difference < -Math.PI) difference += TURN;
   gesture.rotation += difference;
-  const floor=Math.min(0,gesture.startScore);
+  // After a manually negative score reaches zero, the same drag must also stop there.
+  const floor=gesture.score>=0?0:gesture.startScore;
   const minimumRotation=-Math.ceil((gesture.startScore-floor)/gesture.step)*ANGLE_PER_STEP;
   gesture.rotation=Math.max(minimumRotation,gesture.rotation);
   gesture.angle = angle;

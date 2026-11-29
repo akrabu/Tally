@@ -545,7 +545,7 @@ document.addEventListener('pointerdown',e=>{
  drag={pointerId:e.pointerId,wrap,node:handle,id:p.id,cx,cy,width:r.width,startX:e.clientX,startY:e.clientY,startedOnNode:!!node,moved:false,homeAngle:Number(handle.dataset.homeAngle),homeLeft:handle.style.left,homeTop:handle.style.top,gesture:beginDial(Math.atan2(y,x),p.score,game().settings.step,game().settings.allowNegative)};
  try{wrap.setPointerCapture(e.pointerId);}catch{}
 });
-document.addEventListener('pointermove',e=>{
+function updateDialPointer(e){
  if(!drag||e.pointerId!==drag.pointerId)return;
  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<6)return;
  drag.moved=true;e.preventDefault();
@@ -556,8 +556,9 @@ document.addEventListener('pointermove',e=>{
  if(drag.reanchor){drag.gesture.angle=angle;drag.reanchor=false;return;}
  const oldScore=drag.gesture.score;moveDial(drag.gesture,angle);drag.moved=true;showDrag();
  if(oldScore!==drag.gesture.score&&state.settings.vibration&&navigator.vibrate)navigator.vibrate(8);
-});
-document.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const id=drag.id,edit=drag.startedOnNode&&!drag.moved;suppressDotClickUntil=Date.now()+500;finishDrag(true);if(edit)openPlayerEditor(id);});
+}
+document.addEventListener('pointermove',updateDialPointer);
+document.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointerId)return;updateDialPointer(e);const id=drag.id,edit=drag.startedOnNode&&!drag.moved;suppressDotClickUntil=Date.now()+500;finishDrag(true);if(edit)openPlayerEditor(id);});
 document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pointerId)finishDrag(false);});
 document.addEventListener('lostpointercapture',e=>{if(drag&&e.pointerId===drag.pointerId)finishDrag(false);});
 window.addEventListener('blur',()=>finishDrag(false));
