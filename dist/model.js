@@ -1,26 +1,26 @@
 export const STORAGE_KEY = 'tally.app.v1';
 export const PALETTE = [
-  {name:'Blue',hex:'#009ed8'}, {name:'Red',hex:'#eb343a'},
-  {name:'Magenta',hex:'#ed00ed'}, {name:'Yellow',hex:'#f5df00'},
-  {name:'Green',hex:'#00d92f'}, {name:'Cyan',hex:'#00dadd'},
+  {name:'Yellow',hex:'#f5df00'}, {name:'Red',hex:'#eb343a'},
+  {name:'Green',hex:'#00d92f'}, {name:'Blue',hex:'#009ed8'},
+  {name:'Magenta',hex:'#ed00ed'}, {name:'Cyan',hex:'#00dadd'},
   {name:'Orange',hex:'#ff8a00'}, {name:'Purple',hex:'#963baa'},
   {name:'Lime',hex:'#65bd38'}, {name:'Amber',hex:'#ffbc00'},
   {name:'Sky',hex:'#00a8e0'}, {name:'Pink',hex:'#f062a6'}
 ];
-export const DEFAULTS = {step:1,allowNegative:false,defaultMinutes:5,sound:true,vibration:true,theme:'system'};
+export const DEFAULTS = {step:1,allowNegative:false,defaultMinutes:1,sound:true,vibration:true,theme:'system'};
 const validId = id => typeof id==='string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 const validColor = color => typeof color==='string' && /^#[a-fA-F0-9]{6}$/.test(color);
 const validDate = value => Number.isFinite(value) && Math.abs(value)<=8640000000000000;
 export const uid = () => globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)+Date.now().toString(36);
-export function newTimer(minutes=5) { const durationMs=Math.round(minutes*60000); return {durationMs,remainingMs:durationMs,endAt:null,finished:false,alarmed:false}; }
-export function makeGame({name='Game night',count=3,startingScore=0,players,settings=DEFAULTS,minutes=settings.defaultMinutes||5}={}) {
+export function newTimer(minutes=1) { const durationMs=Math.round(minutes*60000); return {durationMs,remainingMs:durationMs,endAt:null,finished:false,alarmed:false}; }
+export function makeGame({name='Game night',count=4,startingScore=0,players,settings=DEFAULTS,minutes=settings.defaultMinutes||DEFAULTS.defaultMinutes}={}) {
   const now=Date.now();
   return {id:uid(),name:name.trim()||'Untitled game',status:'active',createdAt:now,updatedAt:now,
     settings:{step:settings.step,allowNegative:settings.allowNegative},
     players:(players||PALETTE.slice(0,count)).map((p,i)=>({id:uid(),name:p.name||`Player ${i+1}`,color:p.color||p.hex||PALETTE[i].hex,score:startingScore,startScore:startingScore})),archivedPlayers:[],history:[],timer:newTimer(minutes)};
 }
 export function initialState() {
-  const game=makeGame({count:2});
+  const game=makeGame();
   return {version:1,settings:{...DEFAULTS},games:[game],activeId:game.id,templates:[]};
 }
 export const allPlayers = game => [...game.players,...(game.archivedPlayers||[])];

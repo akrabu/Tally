@@ -12,10 +12,13 @@ export function moveDial(gesture, angle) {
   if (difference > Math.PI) difference -= TURN;
   if (difference < -Math.PI) difference += TURN;
   gesture.rotation += difference;
+  const floor=Math.min(0,gesture.startScore);
+  const minimumRotation=-Math.ceil((gesture.startScore-floor)/gesture.step)*ANGLE_PER_STEP;
+  gesture.rotation=Math.max(minimumRotation,gesture.rotation);
   gesture.angle = angle;
   const steps = Math.sign(gesture.rotation) * Math.floor((Math.abs(gesture.rotation) + 1e-9) / ANGLE_PER_STEP);
   const requested = gesture.startScore + steps * gesture.step;
-  gesture.score = Math.min(Number.MAX_SAFE_INTEGER, Math.max(gesture.allowNegative ? Number.MIN_SAFE_INTEGER : Math.min(0,gesture.startScore), requested));
+  gesture.score = Math.min(Number.MAX_SAFE_INTEGER, Math.max(floor, requested));
   gesture.delta = gesture.score - gesture.startScore;
   return gesture;
 }

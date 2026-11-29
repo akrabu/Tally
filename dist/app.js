@@ -1,5 +1,5 @@
 import {STORAGE_KEY,PALETTE,DEFAULTS,uid,makeGame,initialState,scoreChange,lastUndoable,undoLast,remaining,newTimer,validSettings,validateState,allPlayers,addPlayers,removePlayers,editPlayer} from './model.js';
-import {beginDial,moveDial,dialArc,DIAL_RADIUS} from './dial.js';
+import {beginDial,moveDial,DIAL_RADIUS} from './dial.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -113,7 +113,7 @@ function render(){
  if(drag)finishDrag(false);
  window.TallyTheme.apply(state.settings.theme);
  view='scoreboard';
- const count=$('.player-count-button');count.innerHTML=ic('users')+`<span>${game().players.length}</span>`;count.disabled=game().status==='completed';count.setAttribute('aria-label',`${game().players.length} player${game().players.length===1?'':'s'}. ${count.disabled?'Reopen this game to change players.':'Change number of players.'}`);
+
  $('#main').innerHTML=(storageWarning?`<div class="storage-warning" role="alert">${esc(storageWarning)}</div>`:'')+renderScoreboard();
  updateTimerDisplay();
  if(overlayView)openLibrary(overlayView);
@@ -132,14 +132,14 @@ function renderScoreboard(){
  const g=game(),p=player();selectedId=p.id;
  const top=Math.max(1,Math.floor(g.players.length/2));
  const nodeSize=g.players.length>8?Math.min(98,2*DIAL_RADIUS*Math.sin(Math.PI/g.players.length)*.88):98;
- const nodes=g.players.map((pl,i)=>{const a=playerAngle(i,g.players.length),x=50+DIAL_RADIUS/440*100*Math.cos(a),y=50+DIAL_RADIUS/440*100*Math.sin(a);return `<button class="player-node ${pl.id===p.id?'selected':''}" style="left:${x}%;top:${y}%;--player:${pl.color}" data-action="select-player" data-id="${pl.id}" data-home-angle="${a}" aria-label="${esc(pl.name)}: score ${pl.score}. Tap to edit. Drag clockwise to add, counterclockwise to subtract." aria-pressed="${pl.id===p.id}"><span class="node-dot"></span></button>`;}).join('');
+ const nodes=g.players.map((pl,i)=>{const a=playerAngle(i,g.players.length),x=50+DIAL_RADIUS/440*100*Math.cos(a),y=50+DIAL_RADIUS/440*100*Math.sin(a);return `<button class="player-node ${pl.id===p.id?'selected':''}" style="left:${x}%;top:${y}%;--player:${pl.color}" data-action="select-player" data-id="${pl.id}" data-home-angle="${a}" aria-label="${esc(pl.name)}: score ${pl.score}. Tap to edit. Drag clockwise to add, counterclockwise to subtract." aria-pressed="${pl.id===p.id}"><span class="node-dot"></span>${PALETTE.some(c=>c.name.toLowerCase()===pl.name.trim().toLowerCase())?'':`<span class="dot-name">${esc(pl.name)}</span>`}</button>`;}).join('');
  return `<section class="score-screen" aria-label="${esc(g.name)} scoreboard">
  ${scoreBank(g.players.slice(0,top),'top')}
  <div class="dial-wrap" style="--player:${p.color};--dark-ink:${scoreInk(p.color)};--node-size:${nodeSize/440*100}%">
- <div class="dial" role="slider" tabindex="0" aria-label="${esc(p.name)} score. Use arrow keys to adjust." aria-valuenow="${p.score}" aria-valuemin="${g.settings.allowNegative?Number.MIN_SAFE_INTEGER:Math.min(0,p.score)}" aria-valuemax="${Number.MAX_SAFE_INTEGER}"><svg viewBox="0 0 440 440"><circle class="track" cx="220" cy="220" r="${DIAL_RADIUS}"/><path class="drag-arc" d=""/></svg></div>
- ${nodes}<div class="dial-center"><span class="selected-label sr-only">${esc(p.name)}</span><div class="big-score" id="big-score" style="--digits:${fmt(p.score).length}" aria-hidden="true">${fmt(p.score)}</div><span class="drag-hint sr-only">Drag a color clockwise to add, counterclockwise to subtract.</span></div></div>
+ <div class="dial" role="slider" tabindex="0" aria-label="${esc(p.name)} score. Use arrow keys to adjust." aria-valuenow="${p.score}" aria-valuemin="${g.settings.allowNegative?Number.MIN_SAFE_INTEGER:Math.min(0,p.score)}" aria-valuemax="${Number.MAX_SAFE_INTEGER}"><svg viewBox="0 0 440 440"><circle class="track" cx="220" cy="220" r="${DIAL_RADIUS}"/></svg><div class="dial-trail" aria-hidden="true"></div></div>
+ ${nodes}<button class="player-count-button" data-action="player-count" aria-label="${g.players.length} players. Change number of players." ${g.status==='completed'?'disabled':''}><span>${g.players.length}</span></button><div class="dial-center"><span class="selected-label sr-only">${esc(p.name)}</span><div class="big-score" id="big-score" style="--digits:${fmt(p.score).length}" aria-hidden="true">${fmt(p.score)}</div><span class="drag-hint sr-only">Drag a color clockwise to add, counterclockwise to subtract.</span></div></div>
  ${scoreBank(g.players.slice(top),'bottom')}
- <div class="timer-panel" aria-label="Countdown timer"><span class="sr-only" id="timer-status">Ready when you are</span><button class="icon-button" data-action="timer-reset" aria-label="Reset timer">${ic('reset')}</button><button class="timer-value" data-action="timer-edit" id="timer-value" aria-label="Set countdown timer">05:00</button><button class="icon-button play" data-action="timer-toggle" id="timer-toggle" aria-label="Start timer">${ic('play')}</button></div>
+ <div class="timer-panel" aria-label="Countdown timer"><span class="sr-only" id="timer-status">Ready when you are</span><button class="icon-button" data-action="timer-reset" aria-label="Reset timer">${ic('reset')}</button><button class="timer-value" data-action="timer-edit" id="timer-value" aria-label="Set countdown timer">01:00</button><button class="icon-button play" data-action="timer-toggle" id="timer-toggle" aria-label="Start timer">${ic('play')}</button></div>
  </section>`;
 }
 function openLibrary(which='history'){
@@ -275,7 +275,7 @@ function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader
  </section><div class="settings-footer"><strong>tally.</strong><span>A place for every point. v1.0</span></div>`,true);}
 function settingsChange(){const form=$('#settings-form');if(!form)return;if(!form.reportValidity())return;const fd=new FormData(form);const next={theme:fd.get('theme')||'system',step:Number(fd.get('step')),allowNegative:fd.has('allowNegative'),defaultMinutes:Number(fd.get('defaultMinutes')),sound:fd.has('sound'),vibration:fd.has('vibration')};try{state.settings=validSettings(next);game().settings={step:next.step,allowNegative:next.allowNegative};const stored=save();$('#settings-save-state').textContent=stored?'Settings saved':storageWarning;render();}catch(e){toast(e.message);}}
 function playerInputs(players){return players.map((p,i)=>`<div class="player-edit-row"><input type="color" name="color-${i}" value="${esc(p.color||p.hex)}" aria-label="Player ${i+1} color"><input name="player-${i}" value="${esc(p.name)}" maxlength="40" required aria-label="Player ${i+1} name" placeholder="Player ${i+1}"></div>`).join('');}
-function openNewGame(templateId=null){const t=state.templates.find(t=>t.id===templateId);const players=t?t.players:PALETTE.slice(0,3).map(p=>({name:p.name,color:p.hex}));const s=t?t.settings:state.settings;
+function openNewGame(templateId=null){const t=state.templates.find(t=>t.id===templateId);const players=t?t.players:PALETTE.slice(0,game().players.length).map(p=>({name:p.name,color:p.hex}));const s=t?t.settings:state.settings;
  openModal(`${modalHeader('New game')}<form id="new-game-form">${state.templates.length?`<div class="template-chooser"><label for="template-choice">Start with a template</label>${select('template',opt('','Blank scorecard',t?t.id:'')+state.templates.map(x=>opt(x.id,x.name,t?t.id:'')).join(''),'id="template-choice"')}</div>`:''}<div class="field"><label for="game-name">Game name</label><input name="name" id="game-name" value="${esc(t?t.name:'Game night')}" maxlength="80" required placeholder="e.g. Sunday game night"></div><div class="field-row"><div class="field"><label for="player-count">Players</label>${select('count',Array.from({length:12},(_,i)=>opt(String(i+1),`${i+1} player${i?'s':''}`,String(players.length))).join(''),'id="player-count"')}</div><div class="field"><label for="starting-score">Starting score</label><input name="startingScore" id="starting-score" type="number" step="1" min="${s.allowNegative?Number.MIN_SAFE_INTEGER:0}" max="${Number.MAX_SAFE_INTEGER}" value="${t?t.startingScore:0}" required></div></div><div class="field-row"><div class="field"><label for="new-step">Score step</label><input name="step" id="new-step" type="number" min="1" max="1000000" value="${s.step}" required></div><div class="field"><label for="new-minutes">Timer <small>(minutes)</small></label><input name="minutes" id="new-minutes" type="number" step="any" min="0.016666666666666666" max="1440" value="${t?t.minutes:state.settings.defaultMinutes}" required></div></div><label>Your players <small> · Names and colors are yours to change</small></label><div class="player-edit-list" id="new-player-list">${playerInputs(players)}</div>${switchField('allowNegative',s.allowNegative,'Allow negative scores','A little room below zero, if your game needs it.')}<div class="form-actions"><button type="button" class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit">${ic('plus')}Start game</button></div></form>`);
 }
 function openEditPlayers(){const g=game();openModal(`${modalHeader('Players')}<form id="edit-players-form"><button type="button" class="button secondary" data-action="player-count" style="margin-bottom:16px">${ic('users')}Change player count</button><div class="player-edit-list" style="max-height:55vh">${playerInputs(g.players)}</div><p class="form-hint">${g.players.length} players. Tap a dot to edit its name, score, or color. History keeps the details used at the time.</p><div class="form-actions"><button class="button secondary" type="button" data-action="close-modal">Cancel</button><button class="button primary">Save players</button></div></form>`);}
@@ -507,7 +507,18 @@ function showDrag(){
  const angle=d.homeAngle+g.rotation;
  d.node.style.left=`${50+DIAL_RADIUS/440*100*Math.cos(angle)}%`;
  d.node.style.top=`${50+DIAL_RADIUS/440*100*Math.sin(angle)}%`;
- $('.drag-arc').setAttribute('d',dialArc(d.homeAngle,g.rotation));
+ const movement=g.rotation-(d.previousRotation||0);
+ if(movement){
+  const direction=Math.sign(movement);
+  d.trailLength=Math.min(Math.PI*1.6,(direction===d.trailDirection?d.trailLength:0)+Math.abs(movement));
+  d.trailDirection=direction;
+  d.previousRotation=g.rotation;
+  const head=angle+Math.PI/2;
+  const start=direction>0?head-d.trailLength:head;
+  const first=direction>0?'transparent':'var(--player)';
+  const last=direction>0?'var(--player)':'transparent';
+  d.wrap.querySelector('.dial-trail').style.backgroundImage=`conic-gradient(from ${start}rad, ${first} 0rad, ${last} ${d.trailLength}rad, transparent ${d.trailLength}rad)`;
+ }
  updateScoreElements(false,{id:d.id,score:g.score,delta:g.delta});
  const hint=$('.drag-hint');hint.textContent=`Release to save · Score ${fmt(g.score)}`;
 }
@@ -516,7 +527,7 @@ function finishDrag(commit){
  const d=drag;drag=null;
  d.wrap.classList.remove('is-dragging');d.wrap.closest('.score-screen')?.classList.remove('is-scoring');d.node.classList.remove('is-dragging');
  d.node.style.left=d.homeLeft;d.node.style.top=d.homeTop;
- $('.drag-arc')?.setAttribute('d','');
+ d.wrap.querySelector('.dial-trail').style.backgroundImage='none';
  const hint=$('.drag-hint');if(hint)hint.innerHTML=ic('round')+(game().status==='completed'?'Game complete':'Drag a color to score');
  try{if(d.wrap.hasPointerCapture(d.pointerId))d.wrap.releasePointerCapture(d.pointerId);}catch{}
  if(commit&&d.moved&&d.gesture.delta!==0){writeAction(()=>adjust(d.id,d.gesture.delta),d.node);}else updateScoreElements(false);

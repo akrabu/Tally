@@ -3,10 +3,11 @@ import {PALETTE,DEFAULTS,initialState,makeGame,scoreChange,undoLast,remaining,ne
 import {beginDial,moveDial} from './dist/dial.js';
 let tests=0;
 function test(name,fn){fn();tests++;console.log(`PASS ${name}`);}
-test('first launch starts with two players and existing games keep their rosters',()=>{
+test('first launch starts with four players and existing games keep their rosters',()=>{
  const fresh=initialState(),first=fresh.games[0];
  assert.equal(fresh.activeId,first.id);
- assert.equal(first.players.length,2);
+ assert.deepEqual(first.players.map(p=>p.name),['Yellow','Red','Green','Blue']);
+ assert.equal(first.timer.durationMs,60000);
  assert(first.players.every(player=>player.score===0));
  const existing=makeGame({count:5,startingScore:10});
  fresh.games.push(existing);
@@ -28,12 +29,12 @@ test('renaming a player preserves original transaction names and colors',()=>{co
 test('dragging clockwise adds and reversing reduces the net change',()=>{const g=beginDial(0,20,1,false);moveDial(g,Math.PI/2);assert.equal(g.delta,6);moveDial(g,Math.PI/6);assert.equal(g.delta,2);assert.equal(g.score,22);});
 test('dragging crosses the angle boundary continuously in both directions',()=>{const rad=n=>n*Math.PI/180;const clockwise=beginDial(rad(170),20,1,false);moveDial(clockwise,rad(-170));assert.equal(clockwise.delta,1);const counterclockwise=beginDial(rad(-170),20,1,false);moveDial(counterclockwise,rad(170));assert.equal(counterclockwise.delta,-1);});
 test('multiple complete turns keep counting without a wraparound jump',()=>{const g=beginDial(0,0,1,false);for(let i=1;i<=144;i++){const a=i*Math.PI/36;moveDial(g,Math.atan2(Math.sin(a),Math.cos(a)));}assert.equal(g.delta,48);assert.equal(g.score,48);});
-test('dragging respects the score step and negative score setting',()=>{const bounded=beginDial(0,2,5,false);moveDial(bounded,-Math.PI/2);assert.equal(bounded.delta,-2);assert.equal(bounded.score,0);const unbounded=beginDial(0,2,5,true);moveDial(unbounded,-Math.PI/2);assert.equal(unbounded.delta,-30);assert.equal(unbounded.score,-28);});
+test('dragging respects the score step and negative score setting',()=>{const bounded=beginDial(0,2,5,false);moveDial(bounded,-Math.PI/2);assert.equal(bounded.delta,-2);assert.equal(bounded.score,0);const unbounded=beginDial(0,2,5,true);moveDial(unbounded,-Math.PI/2);assert.equal(unbounded.delta,-2);assert.equal(unbounded.score,0);const stop=unbounded.rotation;moveDial(unbounded,-Math.PI);assert.equal(unbounded.rotation,stop);});
 test('manual scoring sets an exact value independently of step and remains undoable',()=>{const g=makeGame({settings:{...DEFAULTS,step:5}}),p=g.players[0];const r=editPlayer(g,p.id,{name:'Alice',color:'#123456',score:17});assert.equal(p.score,17);assert.equal(r.event.delta,17);assert.equal(r.event.playerName,'Alice');assert.equal(r.event.color,'#123456');undoLast(g);assert.equal(p.score,0);});
 test('metadata-only editing preserves past history and creates no new score event',()=>{const g=makeGame(),p=g.players[0];const e=scoreChange(g,p.id,4),snapshot={...e};editPlayer(g,p.id,{name:'Renamed',color:'#abcdef',score:4});assert.equal(g.history.length,1);assert.deepEqual(e,snapshot);});
 test('invalid manual edits are atomic and respect negative scores',()=>{const g=makeGame(),p=g.players[0],before=JSON.stringify(g);for(const patch of [{name:'  ',color:'#abcdef',score:1},{name:'Valid',color:'invalid',score:1},{name:'Valid',color:'#abcdef',score:1.5},{name:'Valid',color:'#abcdef',score:-1},{name:'Valid',color:'#abcdef',score:Number.MAX_SAFE_INTEGER+1}]){assert.throws(()=>editPlayer(g,p.id,patch));assert.equal(JSON.stringify(g),before);}g.settings.allowNegative=true;editPlayer(g,p.id,{name:p.name,color:p.color,score:-7});assert.equal(p.score,-7);});
-test('removing selected players retains history, identities, and the timer',()=>{const g=makeGame({startingScore:10}),p=g.players[1];scoreChange(g,p.id,5);g.timer.endAt=Date.now()+30000;const timer={...g.timer};removePlayers(g,[p.id]);assert.equal(g.players.length,2);assert.equal(g.archivedPlayers[0].score,15);assert.equal(g.history.length,1);assert.deepEqual(g.timer,timer);assert.equal(scoreChange(g,p.id,2),null);undoLast(g);assert.equal(g.archivedPlayers[0].score,10);assert.equal(g.players.length,2);});
-test('adding dots always creates new zero-score identities, even when a color is reused',()=>{const g=makeGame({startingScore:100}),p=g.players[1];scoreChange(g,p.id,5);removePlayers(g,[p.id]);const [added]=addPlayers(g,3);assert.notEqual(added.id,p.id);assert.equal(added.color,p.color);assert.equal(added.score,0);assert.equal(added.startScore,0);assert.equal(g.archivedPlayers[0].score,105);assert.equal(g.players[0].score,100);});
+test('removing selected players retains history, identities, and the timer',()=>{const g=makeGame({count:3,startingScore:10}),p=g.players[1];scoreChange(g,p.id,5);g.timer.endAt=Date.now()+30000;const timer={...g.timer};removePlayers(g,[p.id]);assert.equal(g.players.length,2);assert.equal(g.archivedPlayers[0].score,15);assert.equal(g.history.length,1);assert.deepEqual(g.timer,timer);assert.equal(scoreChange(g,p.id,2),null);undoLast(g);assert.equal(g.archivedPlayers[0].score,10);assert.equal(g.players.length,2);});
+test('adding dots always creates new zero-score identities, even when a color is reused',()=>{const g=makeGame({count:3,startingScore:100}),p=g.players[1];scoreChange(g,p.id,5);removePlayers(g,[p.id]);const [added]=addPlayers(g,3);assert.notEqual(added.id,p.id);assert.equal(added.color,p.color);assert.equal(added.score,0);assert.equal(added.startScore,0);assert.equal(g.archivedPlayers[0].score,105);assert.equal(g.players[0].score,100);});
 test('roster limits and completed games reject invalid mutations',()=>{const g=makeGame(),before=JSON.stringify(g);for(const ids of [[],[g.players[0].id,g.players[0].id],g.players.map(p=>p.id),['missing']]){assert.throws(()=>removePlayers(g,ids));assert.equal(JSON.stringify(g),before);}assert.throws(()=>addPlayers(g,13));g.status='completed';assert.throws(()=>addPlayers(g,4));assert.throws(()=>removePlayers(g,[g.players[0].id]));assert.throws(()=>editPlayer(g,g.players[0].id,{name:'Changed',color:'#123456',score:1}));});
 test('backups preserve removed players and legacy saves default to an empty archive',()=>{const s=initialState(),g=s.games[0],p=g.players[1],count=g.players.length;scoreChange(g,p.id,6);removePlayers(g,[p.id]);assert.deepEqual(validateState(JSON.parse(JSON.stringify(s))),s);assert.equal(allPlayers(g).length,count);const legacy=initialState();delete legacy.games[0].archivedPlayers;assert.deepEqual(validateState(legacy).games[0].archivedPlayers,[]);g.archivedPlayers[0].id=g.players[0].id;assert.throws(()=>validateState(s));});
 
@@ -41,7 +42,7 @@ test('backups preserve removed players and legacy saves default to an empty arch
 test('switching off negatives keeps drag and button scoring consistent below zero',()=>{
  const g=makeGame({startingScore:-8}),p=g.players[0],dial=beginDial(0,-8,2,false);
  moveDial(dial,-Math.PI/6);assert.equal(dial.score,-8);assert.equal(scoreChange(g,p.id,-4),null);
- moveDial(dial,Math.PI/12);assert.equal(dial.score,-6);assert.equal(scoreChange(g,p.id,2).after,dial.score);
+ moveDial(dial,-Math.PI/12);assert.equal(dial.score,-6);assert.equal(scoreChange(g,p.id,2).after,dial.score);
 });
 test('clock rollback cannot extend a timer beyond its duration',()=>{
  const t=newTimer(1/60);t.endAt=4000;assert.equal(remaining(t,-5000),1000);assert.equal(remaining(t,3500),500);
