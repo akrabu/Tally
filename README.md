@@ -4,7 +4,7 @@ An installable, color-based scorekeeper for 1–12 people. A buildless PWA with 
 
 ## Features
 
-The main view is one viewport: two corner controls, a centered player-count shortcut, large colored totals, a draggable ring, and a compact timer. History, games, templates, settings, and manual scoring open in dialogs. The page body does not scroll; longer management dialogs scroll internally. Portrait and landscape layouts accommodate 1–12 players. New scorecards default to three vivid colors; existing saved player colors and scores are preserved.
+The main view is one viewport with two corner controls, a centered player-count shortcut, large colored totals, a draggable ring, and a compact timer. History, games, templates, settings, and manual scoring open in dialogs. Longer management dialogs scroll internally. Portrait and landscape layouts accommodate 1–12 players. On first launch, the scorecard starts with two players at zero.
 
 - Drag any player’s colored dot clockwise around the ring to add, or counterclockwise to subtract. The dot and colored trail follow the pointer, with a live change preview. Release to save one history entry; canceled gestures discard the preview. Taps, +/− buttons, and keyboard shortcuts also work.
 - Follow the system light/dark appearance by default, with saved Light and Dark overrides.
@@ -16,7 +16,7 @@ The main view is one viewport: two corner controls, a centered player-count shor
 - Save reusable templates with player colors, rules, starting score, and timer duration.
 - Import/export settings and full, versioned JSON backups, with validation and confirmation before replacing data.
 - A persisted, deadline-based countdown for each game, with pause/reset and a repeating alarm.
-- Installable web manifest, app icons, and an offline application shell, including bundled fonts.
+- Install steps for Android, iPhone, and iPad in Settings, with app icons and an offline application shell.
 
 ## Data and timer behavior
 

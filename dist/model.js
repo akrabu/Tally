@@ -19,7 +19,10 @@ export function makeGame({name='Game night',count=3,startingScore=0,players,sett
     settings:{step:settings.step,allowNegative:settings.allowNegative},
     players:(players||PALETTE.slice(0,count)).map((p,i)=>({id:uid(),name:p.name||`Player ${i+1}`,color:p.color||p.hex||PALETTE[i].hex,score:startingScore,startScore:startingScore})),archivedPlayers:[],history:[],timer:newTimer(minutes)};
 }
-export function initialState() {const game=makeGame(); return {version:1,settings:{...DEFAULTS},games:[game],activeId:game.id,templates:[]};}
+export function initialState() {
+  const game=makeGame({count:2});
+  return {version:1,settings:{...DEFAULTS},games:[game],activeId:game.id,templates:[]};
+}
 export const allPlayers = game => [...game.players,...(game.archivedPlayers||[])];
 export function addPlayers(game,count) {
   if(game.status!=='active') throw new Error('Reopen this game to change players.');
