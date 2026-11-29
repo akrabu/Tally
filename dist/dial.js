@@ -1,0 +1,30 @@
+const TURN = Math.PI * 2;
+export const ANGLE_PER_STEP = Math.PI / 12;
+
+export function beginDial(angle, score, step, allowNegative) {
+  return {angle, rotation:0, startScore:score, step, allowNegative, score, delta:0};
+}
+
+export function moveDial(gesture, angle) {
+  // Unwrap the pointer angle so crossing the top and making multiple turns are continuous.
+  let difference = angle - gesture.angle;
+  if (difference > Math.PI) difference -= TURN;
+  if (difference < -Math.PI) difference += TURN;
+  gesture.rotation += difference;
+  gesture.angle = angle;
+  const steps = Math.sign(gesture.rotation) * Math.floor((Math.abs(gesture.rotation) + 1e-9) / ANGLE_PER_STEP);
+  const requested = gesture.startScore + steps * gesture.step;
+  gesture.score = Math.min(Number.MAX_SAFE_INTEGER, Math.max(gesture.allowNegative ? Number.MIN_SAFE_INTEGER : 0, requested));
+  gesture.delta = gesture.score - gesture.startScore;
+  return gesture;
+}
+
+export function dialArc(start, rotation) {
+  const point = angle => `${220 + 144 * Math.cos(angle)} ${220 + 144 * Math.sin(angle)}`;
+  if (Math.abs(rotation) < .001) return '';
+  const direction = rotation > 0 ? 1 : 0;
+  if (Math.abs(rotation) >= TURN - .001) {
+    return `M ${point(start)} A 144 144 0 1 ${direction} ${point(start + Math.PI)} A 144 144 0 1 ${direction} ${point(start)}`;
+  }
+  return `M ${point(start)} A 144 144 0 ${Math.abs(rotation) > Math.PI ? 1 : 0} ${direction} ${point(start + rotation)}`;
+}

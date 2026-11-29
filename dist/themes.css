@@ -100,3 +100,5 @@
 [data-theme="light"] .settings-footer strong{color:#405b2b}
 [data-theme="light"] .theme-picker input:checked+span{background:#deebcd;color:#355414}
 [data-theme="light"] .theme-picker label:hover span{color:var(--text)}
+[data-theme="light"] .player-node.is-dragging .node-dot{box-shadow:0 0 0 5px var(--panel)}
+[data-theme="light"] .dial-wrap.is-dragging .big-score{color:color-mix(in srgb,var(--player) 42%,#15230a)}

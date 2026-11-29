@@ -1,4 +1,5 @@
 import {STORAGE_KEY,PALETTE,DEFAULTS,uid,makeGame,initialState,scoreChange,undoLast,remaining,newTimer,validSettings,validateState} from './model.js';
+import {beginDial,moveDial,dialArc} from './dial.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -51,6 +52,7 @@ function toast(message){clearTimeout(toastHandle);$('#toast').textContent=messag
 function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageWarning='';}catch(e){storageWarning='This browser could not save your changes. Export a full backup in Settings to keep your games.';toast('Could not save. Please export a backup in Settings.');} }
 function setView(v){if(location.hash.slice(1)===v){view=v;render();}else location.hash=v;}
 function render(){
+ if(drag)finishDrag(false);
  window.TallyTheme.apply(state.settings.theme);
  view=['scoreboard','history','games','templates'].includes(location.hash.slice(1))?location.hash.slice(1):'scoreboard';
  $('#navigation').innerHTML=[['scoreboard','grid','Scoreboard'],['history','history','History'],['games','games','Games'],['templates','template','Templates']].map(([v,i,l])=>`<a href="#${v}" class="${view===v?'active':''}" ${view===v?'aria-current="page"':''}>${ic(i)}${l}</a>`).join('');
@@ -62,11 +64,11 @@ function arrangeTimer(){if(view!=='scoreboard')return;const timer=$('.timer-pane
 function renderScoreboard(){const g=game(),p=player();selectedId=p.id;
  const last=g.history.at(-1); const canUndo=g.status==='active'&&g.history.some(e=>e.kind==='score'&&!g.history.some(u=>u.undoOf===e.id));
  const ticks=Array.from({length:60},(_,i)=>{const a=i*6*Math.PI/180;return `<line x1="${220+171*Math.cos(a)}" y1="${220+171*Math.sin(a)}" x2="${220+(i%5===0?177:174)*Math.cos(a)}" y2="${220+(i%5===0?177:174)*Math.sin(a)}"/>`;}).join('');
- const nodes=g.players.map((pl,i)=>{const a=(-90+i*360/g.players.length)*Math.PI/180;const x=50+144/440*100*Math.cos(a),y=50+144/440*100*Math.sin(a);return `<button class="player-node ${pl.id===p.id?'selected':''}" style="left:${x}%;top:${y}%;--player:${pl.color}" data-action="select-player" data-id="${pl.id}" aria-label="Select ${esc(pl.name)}; score ${pl.score}" aria-pressed="${pl.id===p.id}"><span class="node-dot"></span><span class="node-score" data-node-score="${pl.id}" style="--ox:${44*Math.cos(a)}px;--oy:${44*Math.sin(a)}px">${fmt(pl.score)}</span></button>`;}).join('');
+ const nodes=g.players.map((pl,i)=>{const a=(-90+i*360/g.players.length)*Math.PI/180;const x=50+144/440*100*Math.cos(a),y=50+144/440*100*Math.sin(a);return `<button class="player-node ${pl.id===p.id?'selected':''}" style="left:${x}%;top:${y}%;--player:${pl.color}" data-action="select-player" data-id="${pl.id}" data-home-angle="${a}" aria-label="${esc(pl.name)}: score ${pl.score}. Drag clockwise to add, counterclockwise to subtract." aria-pressed="${pl.id===p.id}"><span class="node-dot"></span><span class="node-score" data-node-score="${pl.id}" style="--ox:${44*Math.cos(a)}px;--oy:${44*Math.sin(a)}px">${fmt(pl.score)}</span></button>`;}).join('');
  return `<div class="page-heading"><div><div class="eyebrow">${ic('games')} A little friendly competition</div><div class="heading-title"><h1>${esc(g.name)}</h1><span class="status-badge ${g.status==='completed'?'complete':''}">${g.status==='completed'?'Finished':'In play'}</span></div><p class="subtitle">${g.players.length} player${g.players.length===1?'':'s'}. One table. Every point counts.</p></div><div class="heading-actions"><button class="button secondary" data-action="save-template">${ic('template')}Save template</button><button class="button primary" data-action="new-game">${ic('plus')}New game</button><button class="icon-button" data-action="game-menu" aria-label="Game options">${ic('more')}</button></div></div>
  <div class="score-layout"><section class="board-panel" aria-label="Score control"><div class="board-top"><span class="board-label">${ic('circle')}The score circle</span><div class="board-top-right"><button class="undo" data-action="undo" ${canUndo?'':'disabled'} title="Undo last score change">${ic('undo')}Undo</button><button class="step-pill" data-action="settings" aria-label="Change score step">STEP ${g.settings.step}${ic('settings')}</button></div></div>
- <div class="dial-wrap" style="--player:${p.color}"><div class="dial" role="slider" tabindex="0" aria-label="${esc(p.name)} score. Use arrow keys to adjust." aria-valuenow="${p.score}" ${g.settings.allowNegative?'':'aria-valuemin="0"'}><svg viewBox="0 0 440 440"><g class="dial-ticks">${ticks}</g><circle class="track" cx="220" cy="220" r="144"/><circle class="active-arc" cx="220" cy="220" r="144" stroke-dasharray="205 905" transform="rotate(${(-90+g.players.findIndex(pl=>pl.id===p.id)*360/g.players.length)-40} 220 220)"/></svg></div>${nodes}<div class="dial-center"><div class="selected-label">${esc(p.name)}</div><div class="big-score ${String(p.score).length>5?'small':''}" id="big-score" style="--digits:${fmt(p.score).length}">${fmt(p.score)}</div><div class="score-buttons"><button class="score-button" data-action="subtract" data-id="${p.id}" aria-label="Subtract ${g.settings.step} from ${esc(p.name)}" ${g.status==='completed'||!g.settings.allowNegative&&p.score<=0?'disabled':''}>${ic('minus')}</button><button class="score-button positive" data-action="add" data-id="${p.id}" aria-label="Add ${g.settings.step} to ${esc(p.name)}" ${g.status==='completed'?'disabled':''}>${ic('plus')}</button></div><div class="drag-hint">${ic('round')}${g.status==='completed'?'Game complete':'Turn the ring to score'}</div></div></div>
- <p class="dial-caption">${ic('info')}Select a color. Add a little friendly rivalry.</p>
+ <div class="dial-wrap" style="--player:${p.color}"><div class="dial" role="slider" tabindex="0" aria-label="${esc(p.name)} score. Use arrow keys to adjust." aria-valuenow="${p.score}" ${g.settings.allowNegative?'':'aria-valuemin="0"'}><svg viewBox="0 0 440 440"><g class="dial-ticks">${ticks}</g><circle class="track" cx="220" cy="220" r="144"/><circle class="active-arc" cx="220" cy="220" r="144" stroke-dasharray="205 905" transform="rotate(${(-90+g.players.findIndex(pl=>pl.id===p.id)*360/g.players.length)-40} 220 220)"/><path class="drag-arc" d=""/></svg></div>${nodes}<div class="dial-center"><div class="selected-label">${esc(p.name)}</div><div class="big-score ${String(p.score).length>5?'small':''}" id="big-score" style="--digits:${fmt(p.score).length}">${fmt(p.score)}</div><div class="score-buttons"><button class="score-button" data-action="subtract" data-id="${p.id}" aria-label="Subtract ${g.settings.step} from ${esc(p.name)}" ${g.status==='completed'||!g.settings.allowNegative&&p.score<=0?'disabled':''}>${ic('minus')}</button><button class="score-button positive" data-action="add" data-id="${p.id}" aria-label="Add ${g.settings.step} to ${esc(p.name)}" ${g.status==='completed'?'disabled':''}>${ic('plus')}</button></div><div class="drag-hint">${ic('round')}${g.status==='completed'?'Game complete':'Drag a color to score'}</div></div></div>
+ <p class="dial-caption">${ic('info')}Drag a color: clockwise + · counterclockwise −</p>
  <div class="timer-panel" aria-label="Countdown timer"><div class="timer-details"><div class="timer-title">${ic('timer')}Round timer</div><div class="timer-subtitle" id="timer-status">Ready when you are</div></div><div class="timer-readout"><div class="timer-value" id="timer-value" role="timer" aria-label="Time remaining">05:00</div><div class="timer-buttons"><button class="icon-button" data-action="timer-edit" aria-label="Set countdown duration" title="Set timer">${ic('edit')}</button><button class="icon-button" data-action="timer-reset" aria-label="Reset timer" title="Reset timer">${ic('reset')}</button><button class="icon-button play" data-action="timer-toggle" aria-label="Start timer" id="timer-toggle">${ic('play')}</button></div></div></div></section>
  <aside class="score-sidebar"><section class="side-panel"><div class="side-title"><h2>At the table <span class="count-badge">${g.players.length}</span></h2><button class="text-button" data-action="edit-players">${ic('edit')}Edit players</button></div><div class="player-list">${g.players.map(pl=>`<div class="player-row ${pl.id===p.id?'is-selected':''}" style="--player:${pl.color}" data-row="${pl.id}"><button class="player-identity" data-action="select-player" data-id="${pl.id}"><span class="player-dot"></span><span class="player-name">${esc(pl.name)}</span></button><span class="player-number" data-player-score="${pl.id}">${fmt(pl.score)}</span><div class="row-actions"><button data-action="subtract" data-id="${pl.id}" aria-label="Subtract ${g.settings.step} from ${esc(pl.name)}" ${g.status==='completed'||!g.settings.allowNegative&&pl.score<=0?'disabled':''}>${ic('minus')}</button><button data-action="add" data-id="${pl.id}" aria-label="Add ${g.settings.step} to ${esc(pl.name)}" ${g.status==='completed'?'disabled':''}>${ic('plus')}</button></div></div>`).join('')}</div><div class="players-foot"><span>Total points on the table</span><strong id="total-score">${fmt(g.players.reduce((s,p)=>s+p.score,0))}</strong></div></section>
  <div class="note-card"><div class="note-icon">${ic('shield')}</div><div><h3>Your game, kept safe.</h3><p>Every point is saved automatically on this device. Pick up right where you left off.</p></div></div><div class="shortcut-note">${ic('keyboard')}Quick score with <kbd>−</kbd> and <kbd>+</kbd></div></aside></div>
@@ -79,13 +81,15 @@ function renderTemplates(){return `<div class="page-heading"><div><div class="ey
 function renderHistory(){const g=game(),events=g.history.filter(e=>historyPlayer==='all'||e.playerId===historyPlayer);const add=events.reduce((s,e)=>s+Math.max(0,e.delta),0),subtract=events.reduce((s,e)=>s+Math.abs(Math.min(0,e.delta)),0);const ps=g.players.filter(p=>historyPlayer==='all'||p.id===historyPlayer);const shown=[...events].reverse().slice(0,historyLimit);let lastDate='';
  return `<div class="page-heading"><div><div class="eyebrow">${ic('history')}Every move has a story</div><h1>Score history</h1><p class="page-intro">The ups, the downs, and everything in between.</p></div><div class="heading-actions"><button class="button secondary" data-action="export-game">${ic('download')}Export history</button></div></div><div class="toolbar"><div class="history-filters">${select('history-game',state.games.map(x=>opt(x.id,x.name,state.activeId)).join(''),'aria-label="Select game history"')}${select('history-player',opt('all','All colors',historyPlayer)+g.players.map(p=>opt(p.id,p.name,historyPlayer)).join(''),'aria-label="Filter history by player"')}</div><span class="status-badge ${g.status==='completed'?'complete':''}">${g.status==='completed'?'Finished':'In play'}</span></div><div class="history-stats"><div class="stat-card"><div class="stat-label">${ic('plus')}Points added</div><div class="stat-value positive">+${fmt(add)}</div></div><div class="stat-card"><div class="stat-label">${ic('minus')}Points subtracted</div><div class="stat-value negative">−${fmt(subtract)}</div></div><div class="stat-card"><div class="stat-label">${ic('history')}Score changes</div><div class="stat-value">${fmt(events.length)}</div></div></div><section class="history-panel"><h2 class="section-title">By color <small>All changes, including undos</small></h2><table><thead><tr><th>PLAYER</th><th>ADDED</th><th>SUBTRACTED</th><th>SCORE</th></tr></thead><tbody>${ps.map(p=>{const ev=events.filter(e=>e.playerId===p.id),a=ev.reduce((s,e)=>s+Math.max(0,e.delta),0),d=ev.reduce((s,e)=>s+Math.abs(Math.min(0,e.delta)),0);return `<tr style="--player:${p.color}"><td><span class="player-identity"><span class="player-dot"></span>${esc(p.name)}</span></td><td class="positive">+${fmt(a)}</td><td class="negative">−${fmt(d)}</td><td>${fmt(p.score)}</td></tr>`;}).join('')}</tbody></table></section><section class="history-panel"><h2 class="section-title">The play-by-play <small>Most recent first</small></h2>${shown.length?`<div class="history-events">${shown.map(e=>{const day=date(e.at),header=day!==lastDate?`<div class="history-date">${day}</div>`:'';lastDate=day;return `${header}<div class="event-row" style="--player:${e.color}"><span class="event-icon">${ic(e.kind==='undo'?'undo':e.delta>0?'plus':'minus')}</span><div class="event-main"><strong>${esc(e.playerName)}</strong> ${e.kind==='undo'?'undid a score change':e.delta>0?'added points':'subtracted points'}<small>${time(e.at)} · ${fmt(e.before)} to ${fmt(e.after)}</small></div><div class="event-score">${signed(e.delta)}<small>Score ${fmt(e.after)}</small></div></div>`;}).join('')}</div>${events.length>historyLimit?`<button class="load-more" data-action="more-history">Show more changes</button>`:''}`:`<div class="history-empty">No score changes yet. Every plus and minus will appear here.</div>`}</section>`;
 }
-function updateScoreElements(flash=true){const g=game(),p=player();
+function updateScoreElements(flash=true,preview=null){const g=game(),p=player();
+ const shownScore=pl=>preview&&pl.id===preview.id?preview.score:pl.score;
+ const displayed=preview?signed(preview.delta):fmt(p.score);
  if(view!=='scoreboard')return;
  const big=$('#big-score');if(!big)return;
- big.textContent=fmt(p.score);big.style.setProperty('--digits',fmt(p.score).length);big.classList.toggle('small',String(p.score).length>5);if(flash){big.classList.remove('score-flash');void big.offsetWidth;big.classList.add('score-flash');}
- $('.dial').setAttribute('aria-valuenow',p.score);
- for(const pl of g.players){document.querySelector(`[data-player-score="${pl.id}"]`).textContent=fmt(pl.score);document.querySelector(`[data-node-score="${pl.id}"]`).textContent=fmt(pl.score);document.querySelector(`[data-action="select-player"].player-node[data-id="${pl.id}"]`).setAttribute('aria-label',`Select ${pl.name}; score ${pl.score}`);document.querySelectorAll(`[data-action="subtract"][data-id="${pl.id}"]`).forEach(b=>b.disabled=g.status==='completed'||!g.settings.allowNegative&&pl.score<=0);}
- $('#total-score').textContent=fmt(g.players.reduce((s,p)=>s+p.score,0));
+ big.textContent=displayed;big.style.setProperty('--digits',displayed.length);big.classList.toggle('small',displayed.length>5);if(flash){big.classList.remove('score-flash');void big.offsetWidth;big.classList.add('score-flash');}
+ $('.dial').setAttribute('aria-valuenow',shownScore(p));
+ for(const pl of g.players){document.querySelector(`[data-player-score="${pl.id}"]`).textContent=fmt(shownScore(pl));document.querySelector(`[data-node-score="${pl.id}"]`).textContent=fmt(shownScore(pl));document.querySelector(`[data-action="select-player"].player-node[data-id="${pl.id}"]`).setAttribute('aria-label',`${pl.name}: score ${shownScore(pl)}. Drag clockwise to add, counterclockwise to subtract.`);document.querySelectorAll(`[data-action="subtract"][data-id="${pl.id}"]`).forEach(b=>b.disabled=g.status==='completed'||!g.settings.allowNegative&&shownScore(pl)<=0);}
+ $('#total-score').textContent=fmt(g.players.reduce((s,p)=>s+shownScore(p),0));
  $('.undo').disabled=!g.history.some(e=>e.kind==='score'&&!g.history.some(u=>u.undoOf===e.id));
  const last=g.history.at(-1);$('.score-bottom a').textContent=`${g.history.length} score change${g.history.length===1?'':'s'}`;
  $('.last-move').textContent=last?`Last move · ${last.playerName} ${signed(last.delta)}`:'A fresh start. Let the games begin.';
@@ -95,7 +99,7 @@ function adjust(id,amount){const g=game();const e=scoreChange(g,id,amount);if(!e
  if(state.settings.vibration&&navigator.vibrate)navigator.vibrate(8);
 }
 function modalHeader(title,description=''){return `<div class="modal-heading"><div><h2 id="modal-title">${title}</h2>${description?`<p>${description}</p>`:''}</div><button class="icon-button" data-action="close-modal" aria-label="Close dialog">${ic('close')}</button></div>`;}
-function openModal(content,drawer=false){modal.classList.toggle('drawer',drawer);modal.innerHTML=content;if(!modal.open)modal.showModal();modal.scrollTop=0;}
+function openModal(content,drawer=false){if(drag)finishDrag(false);modal.classList.toggle('drawer',drawer);modal.innerHTML=content;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function closeModal(){modal.close();modal.classList.remove('drawer');if(alarmGameId)stopAlarm();}
 function switchField(name,checked,label,description){return `<div class="toggle-row"><div><label for="setting-${name}">${label}</label><p>${description}</p></div><label class="switch"><input type="checkbox" id="setting-${name}" name="${name}" ${checked?'checked':''} aria-label="${label}"><span></span></label></div>`;}
 function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader('Make it your game.','A few small settings. A scorekeeper that feels like yours.')}<form id="settings-form"><section class="settings-section appearance-section"><h3>Appearance</h3><fieldset class="theme-picker"><legend class="sr-only">Color theme</legend>${[['system','monitor','System'],['light','sun','Light'],['dark','moon','Dark']].map(([value,icon,label])=>`<label><input type="radio" name="theme" value="${value}" ${s.theme===value?'checked':''}><span>${ic(icon)}${label}</span></label>`).join('')}</fieldset><p class="settings-caption">System follows your device’s light or dark appearance.</p></section><section class="settings-section"><h3>Scoring</h3><div class="field-row"><div class="field"><label for="setting-step">Score step</label><input id="setting-step" name="step" type="number" min="1" max="1000000" step="1" value="${g.settings.step}" required><p class="form-hint">Points per tap or turn.</p></div><div class="field"><label for="setting-minutes">Default timer <small>(min)</small></label><input id="setting-minutes" name="defaultMinutes" type="number" min="1" max="1440" value="${s.defaultMinutes}" step="any" required><p class="form-hint">For your next game.</p></div></div>${switchField('allowNegative',g.settings.allowNegative,'Allow negative scores','Let scores go below zero.') }<p class="settings-caption">Scoring settings apply to this game and new games. Existing scores and history stay as they are.</p></section><section class="settings-section"><h3>Timer & feedback</h3>${switchField('sound',s.sound,'Timer alarm','Play a repeating chime when time is up.')}${switchField('vibration',s.vibration,'Haptic feedback','A little tap for each point, on supported devices.')}<button type="button" class="text-button" data-action="test-alarm" style="margin-top:12px">${ic('volume')}Test alarm sound</button></section><div class="setting-saved" id="settings-save-state">${ic('check')}Changes save automatically</div></form><section class="settings-section"><h3>Take it with you</h3><div class="settings-actions"><button class="button" data-action="export-settings">${ic('download')}Export settings</button><button class="button" data-action="import-settings">${ic('upload')}Import settings</button><button class="button" data-action="export-backup">${ic('archive')}Export full backup</button><button class="button" data-action="import-backup">${ic('upload')}Restore full backup</button></div><p class="settings-caption">A full backup includes all games, score history, templates, and settings. Use it to move to another device.</p></section><section class="settings-section"><h3>Always ready to play</h3><div class="settings-actions"><button class="button" data-action="install">${ic('install')}Install Tally</button></div><p class="settings-caption">On iPhone or iPad, use Share → Add to Home Screen. Offline access is available after your first visit.</p></section><div class="settings-footer"><strong>tally.</strong><span>A place for every point. v1.0</span></div>`,true);}
@@ -127,8 +131,9 @@ async function readImport(file,type){if(!file)return;if(file.size>20*1024*1024){
 
 // One event layer keeps all views and dialogs working without per-render listeners.
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action,id=b.dataset.id;
+ if(drag)finishDrag(false);
  switch(action){
- case 'select-player':selectedId=id;render();break;
+ case 'select-player':selectPlayer(id);break;
  case 'add':adjust(id,game().settings.step);break;
  case 'subtract':adjust(id,-game().settings.step);break;
  case 'undo':{const event=undoLast(game());if(event){save();updateScoreElements();toast(`Undid ${event.playerName}’s last score change.`);}else toast('No score changes to undo.');break;}
@@ -189,19 +194,80 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=ne
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal();}});
 modal.addEventListener('cancel',()=>{if(alarmGameId)stopAlarm();});
 modal.addEventListener('close',()=>{if(alarmGameId)stopAlarm();});
-document.addEventListener('keydown',e=>{if(modal.open||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||view!=='scoreboard')return;
- const slider=e.target.closest('.dial');if(e.key==='+'||e.key==='='||slider&&['ArrowUp','ArrowRight'].includes(e.key)){e.preventDefault();adjust(player().id,game().settings.step);}
+document.addEventListener('keydown',e=>{if(drag){if(e.key==='Escape')finishDrag(false);return;}if(modal.open||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||view!=='scoreboard')return;
+ const slider=e.target.closest('.dial,.player-node');if(slider?.matches('.player-node'))selectPlayer(slider.dataset.id);if(e.key==='+'||e.key==='='||slider&&['ArrowUp','ArrowRight'].includes(e.key)){e.preventDefault();adjust(player().id,game().settings.step);}
  if(e.key==='-'||slider&&['ArrowDown','ArrowLeft'].includes(e.key)){e.preventDefault();adjust(player().id,-game().settings.step);}
  if(e.key.toLowerCase()==='z'){e.preventDefault();const u=undoLast(game());if(u){save();updateScoreElements();toast(`Undid ${u.playerName}’s last score change.`);}}
 });
-document.addEventListener('pointerdown',e=>{const el=e.target.closest('.dial');if(!el||game().status==='completed'||e.button!==0)return;const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,x=e.clientX-cx,y=e.clientY-cy,dist=Math.hypot(x,y)/r.width*440;if(dist<116||dist>178)return;e.preventDefault();drag={cx,cy,last:Math.atan2(y,x),acc:0,id:player().id};el.setPointerCapture(e.pointerId);});
-document.addEventListener('pointermove',e=>{if(!drag)return;const angle=Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx);let delta=angle-drag.last;if(delta>Math.PI)delta-=2*Math.PI;if(delta<-Math.PI)delta+=2*Math.PI;drag.acc+=delta;drag.last=angle;const ticks=Math.trunc(drag.acc/(Math.PI/12));if(ticks){drag.acc-=ticks*Math.PI/12;adjust(drag.id,ticks*game().settings.step);}});
-document.addEventListener('pointerup',()=>drag=null);document.addEventListener('pointercancel',()=>drag=null);
+function selectPlayer(id){
+ const g=game(),p=g.players.find(p=>p.id===id);if(!p||view!=='scoreboard')return;
+ selectedId=p.id;
+ const wrap=$('.dial-wrap');wrap.style.setProperty('--player',p.color);
+ $('.selected-label').textContent=p.name;
+ document.querySelectorAll('.player-node').forEach(node=>{const selected=node.dataset.id===p.id;node.classList.toggle('selected',selected);node.setAttribute('aria-pressed',selected);});
+ document.querySelectorAll('.player-row').forEach(row=>row.classList.toggle('is-selected',row.dataset.row===p.id));
+ document.querySelectorAll('.score-button').forEach(button=>{button.dataset.id=p.id;button.setAttribute('aria-label',`${button.classList.contains('positive')?'Add':'Subtract'} ${g.settings.step} ${button.classList.contains('positive')?'to':'from'} ${p.name}`);});
+ $('.score-button.positive').disabled=g.status==='completed';
+ $('.dial').setAttribute('aria-label',`${p.name} score. Use arrow keys to adjust.`);
+ const angle=-90+g.players.findIndex(pl=>pl.id===p.id)*360/g.players.length-40;
+ $('.active-arc').setAttribute('transform',`rotate(${angle} 220 220)`);
+ updateScoreElements(false);
+}
+function showDrag(){
+ if(!drag)return;
+ const d=drag,g=d.gesture;d.wrap.classList.add('is-dragging');d.node.classList.add('is-dragging');
+ const angle=d.homeAngle+g.rotation;
+ d.node.style.left=`${50+144/440*100*Math.cos(angle)}%`;
+ d.node.style.top=`${50+144/440*100*Math.sin(angle)}%`;
+ $('.drag-arc').setAttribute('d',dialArc(d.homeAngle,g.rotation));
+ updateScoreElements(false,{id:d.id,score:g.score,delta:g.delta});
+ const hint=$('.drag-hint');hint.textContent=`Release to save · Score ${fmt(g.score)}`;
+}
+function finishDrag(commit){
+ if(!drag)return;
+ const d=drag;drag=null;
+ d.wrap.classList.remove('is-dragging');d.node.classList.remove('is-dragging');
+ d.node.style.left=d.homeLeft;d.node.style.top=d.homeTop;
+ $('.drag-arc')?.setAttribute('d','');
+ const hint=$('.drag-hint');if(hint)hint.innerHTML=ic('round')+(game().status==='completed'?'Game complete':'Drag a color to score');
+ try{if(d.wrap.hasPointerCapture(d.pointerId))d.wrap.releasePointerCapture(d.pointerId);}catch{}
+ if(commit&&d.moved&&d.gesture.delta!==0){adjust(d.id,d.gesture.delta);}else updateScoreElements(false);
+}
+document.addEventListener('pointerdown',e=>{
+ if(drag||modal.open||view!=='scoreboard'||game().status==='completed'||e.button!==0||e.isPrimary===false)return;
+ const node=e.target.closest('.player-node'),dial=e.target.closest('.dial');if(!node&&!dial)return;
+ const wrap=$('.dial-wrap'),r=wrap.getBoundingClientRect();if(!r.width)return;
+ const cx=r.left+r.width/2,cy=r.top+r.height/2,x=e.clientX-cx,y=e.clientY-cy;
+ const distance=Math.hypot(x,y)/r.width*440;
+ if(!node&&(distance<116||distance>178))return;
+ if(node)selectPlayer(node.dataset.id);
+ const p=player(),handle=document.querySelector(`.player-node[data-id="${p.id}"]`);
+ e.preventDefault();
+ drag={pointerId:e.pointerId,wrap,node:handle,id:p.id,cx,cy,width:r.width,startX:e.clientX,startY:e.clientY,moved:false,homeAngle:Number(handle.dataset.homeAngle),homeLeft:handle.style.left,homeTop:handle.style.top,gesture:beginDial(Math.atan2(y,x),p.score,game().settings.step,game().settings.allowNegative)};
+ try{wrap.setPointerCapture(e.pointerId);}catch{}
+});
+document.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.pointerId)return;
+ if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<6)return;
+ e.preventDefault();
+ const x=e.clientX-drag.cx,y=e.clientY-drag.cy;
+ // Ignore a finger crossing the center, where tiny movements can flip the angle.
+ if(Math.hypot(x,y)<drag.width*.15){drag.reanchor=true;return;}
+ const angle=Math.atan2(y,x);
+ if(drag.reanchor){drag.gesture.angle=angle;drag.reanchor=false;return;}
+ const oldScore=drag.gesture.score;moveDial(drag.gesture,angle);drag.moved=true;showDrag();
+ if(oldScore!==drag.gesture.score&&state.settings.vibration&&navigator.vibrate)navigator.vibrate(8);
+});
+document.addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.pointerId)finishDrag(true);});
+document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pointerId)finishDrag(false);});
+document.addEventListener('lostpointercapture',e=>{if(drag&&e.pointerId===drag.pointerId)finishDrag(false);});
+window.addEventListener('blur',()=>finishDrag(false));
+window.addEventListener('resize',()=>finishDrag(false));
 window.addEventListener('hashchange',render);
 matchMedia('(max-width:650px)').addEventListener('change',arrangeTimer);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){unlockAudio();timerTick();}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finishDrag(false);if(document.visibilityState==='visible'){unlockAudio();timerTick();}});
 window.addEventListener('pageshow',timerTick);
-window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY&&e.newValue){try{const next=validateState(JSON.parse(e.newValue));stopAlarm();state=next;selectedId=null;historyPlayer='all';render();toast('Updated from another tab.');}catch{}}});
+window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY&&e.newValue){try{const next=validateState(JSON.parse(e.newValue));if(drag)finishDrag(false);stopAlarm();state=next;selectedId=null;historyPlayer='all';render();toast('Updated from another tab.');}catch{}}});
 render();if(!storageWarning)save();setInterval(timerTick,200);timerTick();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {PALETTE,DEFAULTS,initialState,makeGame,scoreChange,undoLast,remaining,newTimer,validateState,validSettings} from './dist/model.js';
+import {beginDial,moveDial} from './dist/dial.js';
 let tests=0;
 function test(name,fn){fn();tests++;console.log(`PASS ${name}`);}
 test('supports 1–12 players with distinct identities',()=>{for(let count=1;count<=12;count++){const g=makeGame({count});assert.equal(g.players.length,count);assert.equal(new Set(g.players.map(p=>p.id)).size,count);assert(g.players.every(p=>p.score===0));}});
@@ -14,4 +15,8 @@ test('deadline timer survives pause, refresh, and late wake-up',()=>{const t=new
 test('backup round trip preserves multiple games, history, templates, and running timer',()=>{const s=initialState();scoreChange(s.games[0],s.games[0].players[1].id,5);const g=makeGame({count:12,startingScore:100});g.timer.endAt=Date.now()+60000;s.games.push(g);s.templates.push({id:'template-1',name:'Sunday',players:g.players.map(p=>({name:p.name,color:p.color})),settings:g.settings,startingScore:100,minutes:5});assert.deepEqual(validateState(JSON.parse(JSON.stringify(s))),s);});
 test('invalid imports fail before replacing data',()=>{const s=initialState();for(const invalid of [null,{}, {...s,version:99},{...s,games:[]},{...s,settings:{...DEFAULTS,step:0}}])assert.throws(()=>validateState(invalid));assert.throws(()=>validSettings({...DEFAULTS,allowNegative:'yes'}));s.games[0].players[0].color='url(evil)';assert.throws(()=>validateState(s));});
 test('renaming a player preserves original transaction names and colors',()=>{const g=makeGame(),p=g.players[0];const e=scoreChange(g,p.id,5);p.name='Alice';p.color='#abcdef';assert.equal(e.playerName,'Coral');assert.equal(e.color,PALETTE[0].hex);});
+test('dragging clockwise adds and reversing reduces the net change',()=>{const g=beginDial(0,20,1,false);moveDial(g,Math.PI/2);assert.equal(g.delta,6);moveDial(g,Math.PI/6);assert.equal(g.delta,2);assert.equal(g.score,22);});
+test('dragging crosses the angle boundary continuously in both directions',()=>{const rad=n=>n*Math.PI/180;const clockwise=beginDial(rad(170),20,1,false);moveDial(clockwise,rad(-170));assert.equal(clockwise.delta,1);const counterclockwise=beginDial(rad(-170),20,1,false);moveDial(counterclockwise,rad(170));assert.equal(counterclockwise.delta,-1);});
+test('multiple complete turns keep counting without a wraparound jump',()=>{const g=beginDial(0,0,1,false);for(let i=1;i<=144;i++){const a=i*Math.PI/36;moveDial(g,Math.atan2(Math.sin(a),Math.cos(a)));}assert.equal(g.delta,48);assert.equal(g.score,48);});
+test('dragging respects the score step and negative score setting',()=>{const bounded=beginDial(0,2,5,false);moveDial(bounded,-Math.PI/2);assert.equal(bounded.delta,-2);assert.equal(bounded.score,0);const unbounded=beginDial(0,2,5,true);moveDial(unbounded,-Math.PI/2);assert.equal(unbounded.delta,-30);assert.equal(unbounded.score,-28);});
 console.log(`${tests} checks passed.`);

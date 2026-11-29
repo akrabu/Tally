@@ -20,3 +20,18 @@
 .dial-wrap .big-score{font-size:clamp(16px,calc(90cqw / var(--digits,1)),86px);letter-spacing:-.045em}
 .node-score{white-space:nowrap;max-width:78px;overflow:hidden;text-overflow:ellipsis}
 .mobile-timer{width:100%;border:1px solid #343b2c;border-radius:11px;margin:0}
+
+/* Each player color is a touch handle. The preview commits as one move on release. */
+.player-node{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.player-node:active{cursor:grabbing}
+.drag-arc{fill:none;stroke:var(--player);stroke-width:38;stroke-linecap:round;opacity:.75;pointer-events:none}
+.dial-wrap.is-dragging{cursor:grabbing}
+.dial-wrap.is-dragging .active-arc{opacity:0}
+.dial-wrap.is-dragging .player-node:not(.is-dragging){opacity:.18;pointer-events:none}
+.player-node.is-dragging{z-index:4;cursor:grabbing}
+.player-node.is-dragging .node-dot{width:38px;height:38px;transform:none;transition:none;box-shadow:0 0 0 5px var(--panel)}
+.player-node.is-dragging .node-dot::after{display:none}
+.player-node.is-dragging .node-score{visibility:hidden}
+.dial-wrap.is-dragging .big-score{color:var(--player)}
+.dial-wrap.is-dragging .score-buttons{visibility:hidden;pointer-events:none}
+.dial-wrap.is-dragging .drag-hint{color:var(--text)}

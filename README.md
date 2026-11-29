@@ -4,7 +4,7 @@ An installable, color-based scorekeeper for 1–12 people. A buildless PWA with 
 
 ## Features
 
-- Select a player on the wheel; use +/−, keyboard shortcuts, or turn the ring to score.
+- Drag any player’s colored dot clockwise around the ring to add, or counterclockwise to subtract. The dot and colored trail follow the pointer, with a live change preview. Release to save one history entry; canceled gestures discard the preview. Taps, +/− buttons, and keyboard shortcuts also work.
 - Follow the system light/dark appearance by default, with saved Light and Dark overrides.
 - Edit names and colors; configure score step and negative scores.
 - Automatic browser-local saving of multiple games and their complete score histories.
