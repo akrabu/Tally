@@ -2,6 +2,8 @@
 
 An installable, color-based scorekeeper for 1–12 people. A buildless PWA with no runtime dependencies or server-side personal data.
 
+<img src="docs/demo.gif" width="380" alt="Tally demo showing a blue dot dragged clockwise to add points and counterclockwise to subtract, then the score history by color.">
+
 ## Features
 
 The main view is one viewport with two corner controls, a centered player-count shortcut, large colored totals, a draggable ring, and a compact timer. History, games, templates, settings, and manual scoring open in dialogs. Longer management dialogs scroll internally. Portrait and landscape layouts accommodate 1–12 players. On first launch, the scorecard starts with four players at zero and a one-minute countdown.
