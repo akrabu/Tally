@@ -1,3 +1,6 @@
+const UPDATE_INTERVAL_MS = 5 * 60 * 1000;
+const RETRY_DELAY_MS = 1000;
+
 function waitForInstallation(worker) {
   if (!worker) return;
   return new Promise((resolve, reject) => {
@@ -20,12 +23,24 @@ export function startAppUpdates(canReload) {
   let reloadPending = false;
   let activating;
   let updateButton;
+  let retryTimer;
   let checking;
   let registration;
 
-  function applyWhenSafe(waiting, button) {
-    if (document.hidden || !canReload(button)) return false;
+  function applyWhenSafe(button) {
+    const waiting = registration?.waiting;
+    if (document.hidden || (!waiting && !reloadPending)) return false;
+    if (!canReload(button)) {
+      retryTimer ??= window.setTimeout(() => {
+        retryTimer = undefined;
+        applyWhenSafe();
+      }, RETRY_DELAY_MS);
+      return false;
+    }
+    window.clearTimeout(retryTimer);
+    retryTimer = undefined;
     if (reloadPending) {
+      reloadPending = false;
       window.location.reload();
     } else if (waiting !== activating) {
       waiting.postMessage('activate-update');
@@ -40,7 +55,7 @@ export function startAppUpdates(canReload) {
     controller = workers.controller;
     if (controller && previous && controller !== previous) {
       reloadPending = true;
-      applyWhenSafe(null, updateButton);
+      applyWhenSafe(updateButton);
     }
     updateButton = null;
     activating = null;
@@ -54,16 +69,15 @@ export function startAppUpdates(canReload) {
     if (!registration) return null;
     if (navigator.onLine && !registration.waiting && !registration.installing) await registration.update();
     await waitForInstallation(registration.installing);
-    return registration.waiting;
   }
 
   async function checkForAppUpdate(button) {
     try {
-      const waiting = reloadPending ? null : await (checking ??= findUpdate().finally(() => { checking = null; }));
-      if (waiting || reloadPending) {
-        return applyWhenSafe(waiting, button)
+      if (!reloadPending) await (checking ??= findUpdate().finally(() => { checking = null; }));
+      if (registration?.waiting || reloadPending) {
+        return applyWhenSafe(button)
           ? 'Applying the update…'
-          : 'Update ready. Finish scoring or pause your timers, then check again.';
+          : 'Update ready. It will apply when you return to the scoreboard with timers stopped.';
       }
       return navigator.onLine ? 'Tally is up to date.' : 'Go online to check for updates.';
     } catch {
@@ -76,6 +90,8 @@ export function startAppUpdates(canReload) {
   }
   document.addEventListener('visibilitychange', checkOnReturn);
   window.addEventListener('online', checkOnReturn);
+  window.addEventListener('pageshow', event => { if (event.persisted) checkOnReturn(); });
+  window.setInterval(checkOnReturn, UPDATE_INTERVAL_MS);
   checkOnReturn();
   return checkForAppUpdate;
 }

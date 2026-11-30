@@ -23,7 +23,14 @@ export async function checkAppUpdates() {
   });
   const browser = {serviceWorker: workers, onLine: false};
   const page = Object.assign(new EventTarget(), {hidden: false});
-  const window = Object.assign(new EventTarget(), {location: {reload: () => reloads++}});
+  let deferredApply;
+  let periodicCheck;
+  const window = Object.assign(new EventTarget(), {
+    location: {reload: () => reloads++},
+    setTimeout: callback => {deferredApply = callback; return 1;},
+    clearTimeout: () => {deferredApply = undefined;},
+    setInterval: callback => {periodicCheck = callback;}
+  });
   const globals = {navigator: browser, document: page, window};
   const prior = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -32,8 +39,7 @@ export async function checkAppUpdates() {
       Object.defineProperty(globalThis, key, {configurable: true, value});
     }
     let idle = false;
-    const manualButton = {};
-    const check = startAppUpdates(button => idle || button === manualButton);
+    const check = startAppUpdates(() => idle);
     assert.match(await check(), /Go online/);
     assert.equal(checks, 0);
 
@@ -49,7 +55,10 @@ export async function checkAppUpdates() {
     newWorker.dispatchEvent(new Event('statechange'));
     await flush();
     assert.deepEqual(messages, []); // Idle check rejected the update while the app was busy.
-    assert.match(await check(manualButton), /Applying/);
+    assert.equal(typeof periodicCheck, 'function');
+    assert.equal(typeof deferredApply, 'function');
+    idle = true;
+    deferredApply();
     assert.deepEqual(messages, ['activate-update']);
 
     // If play resumes before activation finishes, leave the live page alone.

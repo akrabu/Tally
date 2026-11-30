@@ -22,6 +22,8 @@ The main view is one viewport with two corner controls, a centered player-count 
 
 Data lives in localStorage on the current device/browser. Export a full backup to transfer games or protect against cleared browser storage. An unreadable on-device save stays available to download in Settings until a valid backup is explicitly restored. If storage fills up, export the in-memory session before closing. Completed games remain saved and can be reopened. Optional archivedPlayers records preserve removed players; old saves without this field load with an empty archive. Normal scoring targets current players, and score undo can still target removed players.
 
+Tally checks for updates when it opens, returns to the foreground, reconnects, and every five minutes while open. A release must finish downloading before it replaces the offline copy. The app reloads when the scoreboard is idle so open dialogs, running timers, and pending score saves can finish first. Settings shows the loaded version and offers **Check for updates**.
+
 The countdown derives remaining time from a saved end timestamp, so interval throttling and page refreshes do not accumulate drift. The alarm needs an open app, user-enabled sound, and a browser able to run audio. Mobile operating systems may suspend a background or locked app; an overdue alarm is shown on return. An alarm that arrives during editing opens above the draft. No background notification guarantee is made.
 
 ## Development and checks

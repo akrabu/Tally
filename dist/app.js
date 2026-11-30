@@ -1,7 +1,7 @@
 import {STORAGE_KEY,PALETTE,DEFAULTS,uid,makeGame,initialState,scoreChange,lastUndoable,undoLast,remaining,newTimer,validSettings,validateState,allPlayers,addPlayers,removePlayers,editPlayer} from './model.js';
 import {beginDial,moveDial,dialTrail,DIAL_RADIUS} from './dial.js';
 import {startAppUpdates} from './updates.js';
-const APP_VERSION='0.0.4';
+const APP_VERSION='0.0.5';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -49,6 +49,8 @@ try{
 }
 let selectedId=null,view='scoreboard',overlayView=null,gameFilter='all',historyPlayer='all',historyLimit=40,toastHandle,drag=null,audioContext,alarmLoop=null,alarmNodes=[],alarmGameId=null,installPrompt=null,pendingImport=null,pendingRemoval=null,suppressDotClickUntil=0;
 const modal=$('#modal');
+const modalParents=[];
+let pendingWrites=0;
 const game=()=>state.games.find(g=>g.id===state.activeId)||state.games[0];
 const player=()=>game().players.find(p=>p.id===selectedId)||game().players[0];
 function scoreInk(color){
@@ -107,7 +109,12 @@ function writeAction(fn,source){
   }
   return fn();
  }
- if(navigator.locks?.request)return navigator.locks.request(STORAGE_KEY,run).catch(()=>toast('The change could not be completed. Review your score and try again.'));
+ if(navigator.locks?.request){
+  pendingWrites++;
+  return navigator.locks.request(STORAGE_KEY,run)
+   .catch(()=>toast('The change could not be completed. Review your score and try again.'))
+   .finally(()=>{pendingWrites--;});
+ }
  return run();
 }
 function setView(v){overlayView=null;render();if(v==='scoreboard')closeModal();else openLibrary(v);}
@@ -145,9 +152,10 @@ function renderScoreboard(){
  </section>`;
 }
 function openLibrary(which='history'){
+ modalParents.length=0;
  overlayView=['history','games','templates'].includes(which)?which:'history';
  const body={history:renderHistory,games:renderGames,templates:renderTemplates}[overlayView]();
- openModal(`${modalHeader(esc(game().name))}<nav class="library-tabs" aria-label="Saved game tools">${[['history','history','History'],['games','games','Games'],['templates','template','Templates']].map(([v,icon,label])=>`<button class="${overlayView===v?'active':''}" data-action="library-view" data-view="${v}" aria-pressed="${overlayView===v}">${ic(icon)}${label}</button>`).join('')}</nav><div class="library-tools"><button class="button primary" data-action="new-game">${ic('plus')}New game</button><button class="icon-button" data-action="edit-players" aria-label="Edit players">${ic('users')}</button><button class="icon-button undo" data-action="undo" aria-label="Undo last score change" ${game().status==='completed'||!lastUndoable(game())?'disabled':''}>${ic('undo')}</button><button class="icon-button" data-action="save-template" aria-label="Save current setup as template">${ic('template')}</button><button class="icon-button" data-action="game-menu" aria-label="Game options">${ic('more')}</button></div><div class="library-content">${body}</div>`,false,true);
+ openModal(`${modalHeader(esc(game().name))}<nav class="library-tabs" aria-label="Saved game tools">${[['history','history','History'],['games','games','Games'],['templates','template','Templates']].map(([v,icon,label])=>`<button class="${overlayView===v?'active':''}" data-action="library-view" data-view="${v}" aria-pressed="${overlayView===v}">${ic(icon)}${label}</button>`).join('')}</nav><div class="library-tools"><button class="button primary" data-action="new-game">${ic('plus')}New game</button><button class="icon-button" data-action="edit-players" aria-label="Edit players">${ic('users')}</button><button class="icon-button undo" data-action="undo" aria-label="Undo last score change" ${game().status==='completed'||!lastUndoable(game())?'disabled':''}>${ic('undo')}</button><button class="icon-button" data-action="save-template" aria-label="Save current setup as template">${ic('template')}</button><button class="icon-button" data-action="game-menu" aria-label="Game options">${ic('more')}</button></div><div class="library-content">${body}</div>`,{library:true});
 }
 function openQuickScore(id){
  selectPlayer(id);const g=game(),p=player();
@@ -160,20 +168,20 @@ function openPlayerEditor(id){
  openModal(`${modalHeader('Edit player')}<form id="player-editor-form" data-game-id="${g.id}" data-player-id="${p.id}" data-original-score="${p.score}" data-original-name="${esc(p.name)}" data-original-color="${p.color}"><div class="field"><label for="player-editor-name">Name</label><input id="player-editor-name" name="name" maxlength="40" value="${esc(p.name)}" required autocomplete="off"></div><div class="field-row editor-fields"><div class="field"><label for="player-editor-score">Score</label><input id="player-editor-score" name="score" type="number" step="1" inputmode="${g.settings.allowNegative?'text':'numeric'}" min="${g.settings.allowNegative?Number.MIN_SAFE_INTEGER:Math.min(0,p.score)}" max="${Number.MAX_SAFE_INTEGER}" value="${p.score}" required ${g.status==='completed'?'readonly':''}></div><div class="field"><label for="player-editor-color">Color</label><div class="editor-color-control"><input id="player-editor-color" type="color" name="color" value="${esc(p.color)}" aria-label="Player color"><span id="player-editor-color-value">${esc(p.color.toUpperCase())}</span></div></div></div>${g.status==='completed'?'<p class="form-hint">Reopen this game to change scores.</p>':''}<p class="editor-error" id="player-editor-error" role="alert" hidden></p><div class="form-actions"><button type="button" class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit">Save</button></div></form>`);
 }
 function showEditorError(message){const error=$('#player-editor-error');if(error){error.textContent=message;error.hidden=false;}else toast(message);}
-function openPlayerCount(){
+function openPlayerCount(trigger){
  const g=game();if(g.status!=='active'){toast('Reopen this game to change players.');return;}
  pendingRemoval=null;
- openModal(`${modalHeader('Players')}<div class="count-picker" data-game-id="${g.id}" aria-label="Number of players">${Array.from({length:12},(_,i)=>`<button type="button" class="count-choice ${i+1===g.players.length?'selected':''}" data-action="choose-player-count" data-count="${i+1}" aria-pressed="${i+1===g.players.length}" aria-label="${i+1} player${i?'s':''}">${i+1}</button>`).join('')}</div><p class="form-hint">New dots start at zero. Removing players keeps their score history.</p>`);
+ openModal(`${modalHeader('Players')}<div class="count-picker" data-game-id="${g.id}" aria-label="Number of players">${Array.from({length:12},(_,i)=>`<button type="button" class="count-choice ${i+1===g.players.length?'selected':''}" data-action="choose-player-count" data-count="${i+1}" aria-pressed="${i+1===g.players.length}" aria-label="${i+1} player${i?'s':''}">${i+1}</button>`).join('')}</div><p class="form-hint">New dots start at zero. Removing players keeps their score history.</p>`,{trigger});
 }
-function choosePlayerCount(count,gameId){
+function choosePlayerCount(count,gameId,trigger){
  const g=game();if(g.id!==gameId||g.status!=='active'){toast('This game changed. Open the player count again.');closeModal();return;}
- if(count===g.players.length){closeModal();return;}
+ if(count===g.players.length){dismissModal();return;}
  if(count>g.players.length){try{const added=addPlayers(g,count);save();closeModal();render();toast(`Added ${added.length} player${added.length===1?'':'s'} at zero.`);}catch(e){toast(e.message);}return;}
  if(!Number.isInteger(count)||count<1)return;
- if(count===1){openSoloPlayerConfirmation(g);return;}
- pendingRemoval={gameId:g.id,target:count,ids:[]};openRemovalSelection();
+ if(count===1){openSoloPlayerConfirmation(g,trigger);return;}
+ pendingRemoval={gameId:g.id,target:count,ids:[]};openRemovalSelection(trigger);
 }
-function openSoloPlayerConfirmation(g){
+function openSoloPlayerConfirmation(g,trigger){
  const keepId=player().id;
  const dots=g.players.map(p=>`
   <label class="solo-player" style="--player:${p.color}">
@@ -190,18 +198,18 @@ function openSoloPlayerConfirmation(g){
     <legend class="sr-only">Player to keep</legend>${dots}
    </fieldset>
    <div class="form-actions">
-    <button type="button" class="button secondary" data-action="player-count">Back</button>
+    <button type="button" class="button secondary" data-action="close-modal">Back</button>
     <button type="submit" class="button primary">Keep one player</button>
    </div>
-  </form>`);
+  </form>`,{trigger});
  modal.querySelector('input[name="keep-player"]:checked').focus({preventScroll:true});
 }
-function openRemovalSelection(){
+function openRemovalSelection(trigger){
  const pending=pendingRemoval,g=game();if(!pending||g.id!==pending.gameId)return;
  const required=g.players.length-pending.target;
  if(required<1){openPlayerCount();return;}
  pending.ids=pending.ids.filter(id=>g.players.some(p=>p.id===id));
- openModal(`${modalHeader('Choose players to remove',`Select ${required} player${required===1?'':'s'}. Their score history stays saved.`)}<div class="removal-picker">${g.players.map(p=>`<button type="button" class="remove-player-choice ${pending.ids.includes(p.id)?'selected':''}" style="--player:${p.color}" data-action="toggle-player-removal" data-id="${p.id}" aria-pressed="${pending.ids.includes(p.id)}"><span class="player-dot"></span><span class="removal-name">${esc(p.name)}</span><span class="removal-score">${fmt(p.score)}</span>${ic('check')}</button>`).join('')}</div><p class="form-hint" id="removal-status">${pending.ids.length} of ${required} selected</p><div class="form-actions"><button class="button secondary" data-action="player-count">Back</button><button class="button primary" id="review-removal" data-action="review-player-removal" ${pending.ids.length===required?'':'disabled'}>Continue</button></div>`);
+ openModal(`${modalHeader('Choose players to remove',`Select ${required} player${required===1?'':'s'}. Their score history stays saved.`)}<div class="removal-picker">${g.players.map(p=>`<button type="button" class="remove-player-choice ${pending.ids.includes(p.id)?'selected':''}" style="--player:${p.color}" data-action="toggle-player-removal" data-id="${p.id}" aria-pressed="${pending.ids.includes(p.id)}"><span class="player-dot"></span><span class="removal-name">${esc(p.name)}</span><span class="removal-score">${fmt(p.score)}</span>${ic('check')}</button>`).join('')}</div><p class="form-hint" id="removal-status">${pending.ids.length} of ${required} selected</p><div class="form-actions"><button class="button secondary" data-action="close-modal">Back</button><button class="button primary" id="review-removal" data-action="review-player-removal" ${pending.ids.length===required?'':'disabled'}>Continue</button></div>`,{trigger});
 }
 function togglePlayerRemoval(id){
  const pending=pendingRemoval,g=game();if(!pending||g.id!==pending.gameId||!g.players.some(p=>p.id===id))return;
@@ -210,14 +218,14 @@ function togglePlayerRemoval(id){
  document.querySelectorAll('.remove-player-choice').forEach(button=>{const selected=pending.ids.includes(button.dataset.id);button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',selected);});
  $('#removal-status').textContent=`${pending.ids.length} of ${required} selected`;$('#review-removal').disabled=pending.ids.length!==required;
 }
-function reviewPlayerRemoval(){
+function reviewPlayerRemoval(trigger){
  const pending=pendingRemoval,g=game();if(!pending||g.id!==pending.gameId||pending.ids.length!==g.players.length-pending.target)return;
  const removed=g.players.filter(p=>pending.ids.includes(p.id));if(removed.length!==pending.ids.length)return;
- openModal(`${modalHeader(`Remove ${removed.length===1?'this player':'these players'}?`,'Their scores and history will stay saved. New dots always start at zero.')}<ul class="removal-summary">${removed.map(p=>`<li style="--player:${p.color}"><span class="player-dot"></span><span>${esc(p.name)}</span><strong>${fmt(p.score)}</strong></li>`).join('')}</ul><div class="form-actions"><button class="button secondary" data-action="back-player-removal">Back</button><button class="button danger" data-action="confirm-player-removal">Remove ${removed.length===1?'player':'players'}</button></div>`);
+ openModal(`${modalHeader(`Remove ${removed.length===1?'this player':'these players'}?`,'Their scores and history will stay saved. New dots always start at zero.')}<ul class="removal-summary">${removed.map(p=>`<li style="--player:${p.color}"><span class="player-dot"></span><span>${esc(p.name)}</span><strong>${fmt(p.score)}</strong></li>`).join('')}</ul><div class="form-actions"><button class="button secondary" data-action="close-modal">Back</button><button class="button danger" data-action="confirm-player-removal">Remove ${removed.length===1?'player':'players'}</button></div>`,{trigger});
 }
 function confirmPlayerRemoval(){
  const pending=pendingRemoval,g=game();
- if(!pending||g.id!==pending.gameId||pending.ids.length!==g.players.length-pending.target){toast('Players changed. Please choose again.');openPlayerCount();return;}
+ if(!pending||g.id!==pending.gameId||pending.ids.length!==g.players.length-pending.target){closeModal();openPlayerCount();toast('Players changed. Please choose again.');return;}
  applyPlayerRemoval(g,pending.ids);
 }
 function applyPlayerRemoval(g,ids){
@@ -258,16 +266,58 @@ function adjust(id,amount){const g=game();const e=scoreChange(g,id,amount);if(!e
  if(state.settings.vibration&&navigator.vibrate)navigator.vibrate(8);
 }
 function modalHeader(title,description=''){return `<div class="modal-heading"><div><h2 id="modal-title">${title}</h2>${description?`<p>${description}</p>`:''}</div><button class="icon-button" data-action="close-modal" aria-label="Close dialog">${ic('close')}</button></div>`;}
-function openModal(content,drawer=false,library=false){if(drag)finishDrag(false);if(!library)overlayView=null;modal.classList.toggle('library',library);modal.classList.toggle('drawer',drawer);modal.innerHTML=content;if(!modal.open)modal.showModal();modal.scrollTop=0;}
-function closeModal(){overlayView=null;pendingRemoval=null;pendingImport=null;modal.close();modal.classList.remove('drawer','library');}
+function openModal(content,{drawer=false,library=false,trigger}={}){
+ if(drag)finishDrag(false);
+ if(modal.open&&trigger&&modal.contains(trigger)){
+  const parent=document.createDocumentFragment();
+  const scrollPositions=[modal,...modal.querySelectorAll('.settings-content,.player-edit-list,.removal-picker')]
+   .map(element=>[element,element.scrollTop]);
+  modalParents.push({parent,scrollPositions,trigger,classes:modal.className,overlayView,state});
+  parent.append(...modal.childNodes);
+ }
+ if(!library)overlayView=null;
+ modal.classList.toggle('library',library);
+ modal.classList.toggle('drawer',drawer);
+ modal.innerHTML=content;
+ if(!modal.open)modal.showModal();
+ else if(trigger)modal.querySelector('.modal-heading button')?.focus({preventScroll:true});
+ modal.scrollTop=0;
+}
+function closeModal(){
+ overlayView=null;pendingRemoval=null;pendingImport=null;modalParents.length=0;
+ modal.close();modal.classList.remove('drawer','library');
+}
+function dismissModal(){
+ if(alarmGameId&&modal.querySelector('.alarm-dialog')){
+  writeAction(()=>dismissAlarm());
+  return;
+ }
+ const frame=modalParents.pop();
+ if(!frame){closeModal();return;}
+ pendingImport=null;
+ if(frame.overlayView&&frame.state!==state){
+  openLibrary(frame.overlayView);
+ }else{
+  overlayView=frame.overlayView;
+  modal.className=frame.classes;
+  modal.replaceChildren(frame.parent);
+ }
+ if(!modal.querySelector('.removal-picker'))pendingRemoval=null;
+ const focusTarget=frame.trigger.isConnected?frame.trigger:modal.querySelector('.modal-heading button');
+ focusTarget?.focus({preventScroll:true});
+ for(const [element,scrollTop] of frame.scrollPositions)if(element.isConnected)element.scrollTop=scrollTop;
+}
 function switchField(name,checked,label,description){return `<div class="toggle-row"><div><label for="setting-${name}">${label}</label><p>${description}</p></div><label class="switch"><input type="checkbox" id="setting-${name}" name="${name}" ${checked?'checked':''} aria-label="${label}"><span></span></label></div>`;}
 function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader('Settings')}<div class="settings-content"><form id="settings-form"><section class="settings-section appearance-section"><h3>Appearance</h3><fieldset class="theme-picker"><legend class="sr-only">Color theme</legend>${[['system','monitor','System'],['light','sun','Light'],['dark','moon','Dark']].map(([value,icon,label])=>`<label><input type="radio" name="theme" value="${value}" ${s.theme===value?'checked':''}><span>${ic(icon)}${label}</span></label>`).join('')}</fieldset><p class="settings-caption">System follows your device’s light or dark appearance.</p></section><section class="settings-section"><h3>Scoring</h3><div class="field-row"><div class="field"><label for="setting-step">Score step</label><input id="setting-step" name="step" type="number" min="1" max="1000000" step="1" value="${g.settings.step}" required><p class="form-hint">Points per tap or turn.</p></div><div class="field"><label for="setting-minutes">Default timer <small>(min)</small></label><input id="setting-minutes" name="defaultMinutes" type="number" min="0.016666666666666666" max="1440" value="${s.defaultMinutes}" step="any" required><p class="form-hint">For your next game.</p></div></div>${switchField('allowNegative',g.settings.allowNegative,'Allow negative scores','Let scores go below zero.') }<p class="settings-caption">Scoring settings apply to this game and new games. Existing scores and history stay as they are.</p></section><section class="settings-section"><h3>Timer & feedback</h3>${switchField('sound',s.sound,'Timer alarm','Play a repeating chime when time is up.')}${switchField('vibration',s.vibration,'Haptic feedback','A little tap for each point, on supported devices.')}<button type="button" class="text-button" data-action="test-alarm" style="margin-top:12px">${ic('volume')}Test alarm sound</button></section><div class="setting-saved" id="settings-save-state">${ic('check')}Changes save automatically</div></form><section class="settings-section"><h3>Take it with you</h3>${unreadableRaw!==null?'<p class="form-hint">The original save is still on this device. Download it before restoring a backup.</p><button class="button" data-action="export-original">Download original save</button>':''}<div class="settings-actions"><button class="button" data-action="export-settings">${ic('download')}Export settings</button><button class="button" data-action="import-settings">${ic('upload')}Import settings</button><button class="button" data-action="export-backup">${ic('archive')}Export full backup</button><button class="button" data-action="import-backup">${ic('upload')}Restore full backup</button></div><p class="settings-caption">A full backup includes all games, score history, templates, and settings. Use it to move to another device.</p></section><section class="settings-section">
-  <h3>Install Tally</h3>
+  <h3>Install & updates</h3>
   <div class="settings-actions">
    <button class="button" data-action="install">${ic('install')}Install</button>
    <button class="button" data-action="check-for-updates">${ic('reset')}Check for updates</button>
   </div>
   <p class="settings-caption" data-update-status role="status" hidden></p>
+ </section><div class="settings-footer"><strong>tally.</strong><span>© <a href="https://www.markstevensmithjr.com">Mark Steven Smith, Jr.</a> · v${APP_VERSION}</span></div></div>`,{drawer:true});}
+function openInstallHelp(trigger){
+ openModal(`${modalHeader('Install Tally')}
   <dl class="install-steps">
    <div>
     <dt>Android · Chrome</dt>
@@ -278,16 +328,20 @@ function openSettings(){const s=state.settings,g=game();openModal(`${modalHeader
     <dd>Tap <strong>Share</strong> (under <strong>More</strong> on some versions), then <strong>Add to Home Screen</strong>. Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</dd>
    </div>
   </dl>
- </section><div class="settings-footer"><strong>tally.</strong><span>© <a href="https://www.markstevensmithjr.com">Mark Steven Smith, Jr.</a> · v${APP_VERSION}</span></div></div>`,true);}
+  <div class="form-actions">
+   <button class="button secondary" data-action="close-modal">Done</button>
+   <div id="native-install" ${installPrompt?'':'hidden'}><button class="button primary" data-action="install-native">${ic('install')}Install app</button></div>
+  </div>`,{trigger});
+}
 function settingsChange(){const form=$('#settings-form');if(!form)return;if(!form.reportValidity())return;const fd=new FormData(form);const next={theme:fd.get('theme')||'system',step:Number(fd.get('step')),allowNegative:fd.has('allowNegative'),defaultMinutes:Number(fd.get('defaultMinutes')),sound:fd.has('sound'),vibration:fd.has('vibration')};try{state.settings=validSettings(next);game().settings={step:next.step,allowNegative:next.allowNegative};const stored=save();$('#settings-save-state').textContent=stored?'Settings saved':storageWarning;render();}catch(e){toast(e.message);}}
 function playerInputs(players){return players.map((p,i)=>`<div class="player-edit-row"><input type="color" name="color-${i}" value="${esc(p.color||p.hex)}" aria-label="Player ${i+1} color"><input name="player-${i}" value="${esc(p.name)}" maxlength="40" required aria-label="Player ${i+1} name" placeholder="Player ${i+1}"></div>`).join('');}
-function openNewGame(templateId=null){const t=state.templates.find(t=>t.id===templateId);const players=t?t.players:PALETTE.slice(0,game().players.length).map(p=>({name:p.name,color:p.hex}));const s=t?t.settings:state.settings;
- openModal(`${modalHeader('New game')}<form id="new-game-form">${state.templates.length?`<div class="template-chooser"><label for="template-choice">Start with a template</label>${select('template',opt('','Blank scorecard',t?t.id:'')+state.templates.map(x=>opt(x.id,x.name,t?t.id:'')).join(''),'id="template-choice"')}</div>`:''}<div class="field"><label for="game-name">Game name</label><input name="name" id="game-name" value="${esc(t?t.name:'Game night')}" maxlength="80" required placeholder="e.g. Sunday game night"></div><div class="field-row"><div class="field"><label for="player-count">Players</label>${select('count',Array.from({length:12},(_,i)=>opt(String(i+1),`${i+1} player${i?'s':''}`,String(players.length))).join(''),'id="player-count"')}</div><div class="field"><label for="starting-score">Starting score</label><input name="startingScore" id="starting-score" type="number" step="1" min="${s.allowNegative?Number.MIN_SAFE_INTEGER:0}" max="${Number.MAX_SAFE_INTEGER}" value="${t?t.startingScore:0}" required></div></div><div class="field-row"><div class="field"><label for="new-step">Score step</label><input name="step" id="new-step" type="number" min="1" max="1000000" value="${s.step}" required></div><div class="field"><label for="new-minutes">Timer <small>(minutes)</small></label><input name="minutes" id="new-minutes" type="number" step="any" min="0.016666666666666666" max="1440" value="${t?t.minutes:state.settings.defaultMinutes}" required></div></div><label>Your players <small> · Names and colors are yours to change</small></label><div class="player-edit-list" id="new-player-list">${playerInputs(players)}</div>${switchField('allowNegative',s.allowNegative,'Allow negative scores','A little room below zero, if your game needs it.')}<div class="form-actions"><button type="button" class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit">${ic('plus')}Start game</button></div></form>`);
+function openNewGame(templateId=null,trigger){const t=state.templates.find(t=>t.id===templateId);const players=t?t.players:PALETTE.slice(0,game().players.length).map(p=>({name:p.name,color:p.hex}));const s=t?t.settings:state.settings;
+ openModal(`${modalHeader('New game')}<form id="new-game-form">${state.templates.length?`<div class="template-chooser"><label for="template-choice">Start with a template</label>${select('template',opt('','Blank scorecard',t?t.id:'')+state.templates.map(x=>opt(x.id,x.name,t?t.id:'')).join(''),'id="template-choice"')}</div>`:''}<div class="field"><label for="game-name">Game name</label><input name="name" id="game-name" value="${esc(t?t.name:'Game night')}" maxlength="80" required placeholder="e.g. Sunday game night"></div><div class="field-row"><div class="field"><label for="player-count">Players</label>${select('count',Array.from({length:12},(_,i)=>opt(String(i+1),`${i+1} player${i?'s':''}`,String(players.length))).join(''),'id="player-count"')}</div><div class="field"><label for="starting-score">Starting score</label><input name="startingScore" id="starting-score" type="number" step="1" min="${s.allowNegative?Number.MIN_SAFE_INTEGER:0}" max="${Number.MAX_SAFE_INTEGER}" value="${t?t.startingScore:0}" required></div></div><div class="field-row"><div class="field"><label for="new-step">Score step</label><input name="step" id="new-step" type="number" min="1" max="1000000" value="${s.step}" required></div><div class="field"><label for="new-minutes">Timer <small>(minutes)</small></label><input name="minutes" id="new-minutes" type="number" step="any" min="0.016666666666666666" max="1440" value="${t?t.minutes:state.settings.defaultMinutes}" required></div></div><label>Your players <small> · Names and colors are yours to change</small></label><div class="player-edit-list" id="new-player-list">${playerInputs(players)}</div>${switchField('allowNegative',s.allowNegative,'Allow negative scores','A little room below zero, if your game needs it.')}<div class="form-actions"><button type="button" class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit">${ic('plus')}Start game</button></div></form>`,{trigger});
 }
-function openEditPlayers(){const g=game();openModal(`${modalHeader('Players')}<form id="edit-players-form"><button type="button" class="button secondary" data-action="player-count" style="margin-bottom:16px">${ic('users')}Change player count</button><div class="player-edit-list" style="max-height:55vh">${playerInputs(g.players)}</div><p class="form-hint">${g.players.length} players. Tap a dot to edit its name, score, or color. History keeps the details used at the time.</p><div class="form-actions"><button class="button secondary" type="button" data-action="close-modal">Cancel</button><button class="button primary">Save players</button></div></form>`);}
-function openSaveTemplate(){const g=game();openModal(`${modalHeader('Save template')}<form id="template-form"><div class="field"><label for="template-name">Template name</label><input name="name" id="template-name" maxlength="80" required value="${esc(g.name)}"></div><div class="field"><label for="template-start">Starting score</label><input name="startingScore" id="template-start" type="number" min="${g.settings.allowNegative?Number.MIN_SAFE_INTEGER:0}" max="${Number.MAX_SAFE_INTEGER}" step="1" value="${g.settings.allowNegative?g.players[0].startScore:Math.max(0,g.players[0].startScore)}" required></div><div class="tip">${g.players.length} players · Step ${g.settings.step} · ${g.timer.durationMs/60000} min timer<br>${g.settings.allowNegative?'Negative scores allowed':'Scores stop at zero'}. Player names and colors included.</div><div class="form-actions"><button type="button" class="button secondary" data-action="close-modal">Cancel</button><button class="button primary">${ic('template')}Save template</button></div></form>`);}
-function gameMenu(){const g=game();openModal(`${modalHeader('Game options',esc(g.name))}<form id="rename-form"><div class="field"><label for="rename-game">Game name</label><input name="name" id="rename-game" maxlength="80" value="${esc(g.name)}" required></div><button class="button secondary" style="width:100%">${ic('edit')}Rename game</button></form><div class="settings-section"><h3>Game actions</h3><div class="settings-actions"><button class="button" data-action="save-template">${ic('template')}Save setup as template</button><button class="button" data-action="${g.status==='active'?'finish-game':'reopen-game'}">${ic(g.status==='active'?'trophy':'play')}${g.status==='active'?'Finish game & keep history':'Reopen game'}</button><button class="button" data-action="export-game">${ic('download')}Export this game’s history</button><button class="button danger" data-action="delete-game">${ic('trash')}Delete game</button></div><p class="settings-caption">Finishing a game keeps its scores and complete history. You can reopen it any time.</p></div>`);}
-function confirmDialog(title,description,action,label,danger=false,id=''){openModal(`${modalHeader(esc(title),esc(description))}<div class="form-actions"><button class="button secondary" data-action="close-modal">Cancel</button><button class="button ${danger?'danger':'primary'}" data-action="${action}" ${id?`data-id="${esc(id)}"`:''}>${esc(label)}</button></div>`);}
+function openEditPlayers(trigger){const g=game();openModal(`${modalHeader('Players')}<form id="edit-players-form"><button type="button" class="button secondary" data-action="player-count" style="margin-bottom:16px">${ic('users')}Change player count</button><div class="player-edit-list" style="max-height:55vh">${playerInputs(g.players)}</div><p class="form-hint">${g.players.length} players. Tap a dot to edit its name, score, or color. History keeps the details used at the time.</p><div class="form-actions"><button class="button secondary" type="button" data-action="close-modal">Cancel</button><button class="button primary">Save players</button></div></form>`,{trigger});}
+function openSaveTemplate(trigger){const g=game();openModal(`${modalHeader('Save template')}<form id="template-form"><div class="field"><label for="template-name">Template name</label><input name="name" id="template-name" maxlength="80" required value="${esc(g.name)}"></div><div class="field"><label for="template-start">Starting score</label><input name="startingScore" id="template-start" type="number" min="${g.settings.allowNegative?Number.MIN_SAFE_INTEGER:0}" max="${Number.MAX_SAFE_INTEGER}" step="1" value="${g.settings.allowNegative?g.players[0].startScore:Math.max(0,g.players[0].startScore)}" required></div><div class="tip">${g.players.length} players · Step ${g.settings.step} · ${g.timer.durationMs/60000} min timer<br>${g.settings.allowNegative?'Negative scores allowed':'Scores stop at zero'}. Player names and colors included.</div><div class="form-actions"><button type="button" class="button secondary" data-action="close-modal">Cancel</button><button class="button primary">${ic('template')}Save template</button></div></form>`,{trigger});}
+function gameMenu(trigger){const g=game();openModal(`${modalHeader('Game options',esc(g.name))}<form id="rename-form"><div class="field"><label for="rename-game">Game name</label><input name="name" id="rename-game" maxlength="80" value="${esc(g.name)}" required></div><button class="button secondary" style="width:100%">${ic('edit')}Rename game</button></form><div class="settings-section"><h3>Game actions</h3><div class="settings-actions"><button class="button" data-action="save-template">${ic('template')}Save setup as template</button><button class="button" data-action="${g.status==='active'?'finish-game':'reopen-game'}">${ic(g.status==='active'?'trophy':'play')}${g.status==='active'?'Finish game & keep history':'Reopen game'}</button><button class="button" data-action="export-game">${ic('download')}Export this game’s history</button><button class="button danger" data-action="delete-game">${ic('trash')}Delete game</button></div><p class="settings-caption">Finishing a game keeps its scores and complete history. You can reopen it any time.</p></div>`,{trigger});}
+function confirmDialog(title,description,action,label,{danger=false,id='',trigger}={}){openModal(`${modalHeader(esc(title),esc(description))}<div class="form-actions"><button class="button secondary" data-action="close-modal">Cancel</button><button class="button ${danger?'danger':'primary'}" data-action="${action}" ${id?`data-id="${esc(id)}"`:''}>${esc(label)}</button></div>`,{trigger});}
 function openTimerEdit(){const t=game().timer,total=Math.round(t.durationMs/1000);openModal(`${modalHeader('Make a little time.','Set the countdown for this game. Changing it resets the timer.')}<form id="timer-form"><div class="timer-edit-inputs"><div class="field"><label for="timer-minutes">Minutes</label><input name="minutes" id="timer-minutes" type="number" min="0" max="1440" step="1" value="${Math.floor(total/60)}" required></div><div class="field"><label for="timer-seconds">Seconds</label><input name="seconds" id="timer-seconds" type="number" min="0" max="59" step="1" value="${total%60}" required></div></div><div class="presets">${[1,3,5,10].map(m=>`<button type="button" data-action="timer-preset" data-minutes="${m}">${m} min</button>`).join('')}</div><p class="form-hint">The timer keeps its place through refreshes and tab switches. Keep the app open to hear the alarm; a sleeping or closed device may delay it.</p><div class="form-actions"><button type="button" class="button secondary" data-action="close-modal">Cancel</button><button class="button primary">Set timer</button></div></form>`);}
 function updateTimerDisplay(){if(view!=='scoreboard')return;const el=$('#timer-value');if(!el)return;const t=game().timer;const total=Math.ceil(remaining(t)/1000);const h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;
  const display=h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
@@ -331,7 +385,28 @@ function exportGame(){const g=game();const csvCell=value=>{
  return '"'+((unsafeText?"'":'')+String(value??'')).replace(/"/g,'""')+'"';
 };const rows=[['Game','Date','Player','Color','Change','Before','After','Action'],...g.history.map(e=>[g.name,new Date(e.at).toISOString(),e.playerName,e.color,e.delta,e.before,e.after,e.kind])];download('\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),`tally-history-${new Date().toISOString().slice(0,10)}.csv`,'text/csv;charset=utf-8');}
 function requestImport(type){$('#import-file').dataset.type=type;$('#import-file').value='';$('#import-file').click();}
-async function readImport(file,type){if(!file)return;const origin=$('#settings-form'),target=state.activeId;if(file.size>20*1024*1024){toast('Please choose a JSON file smaller than 20 MB.');return;}try{const data=JSON.parse(await file.text());if(!origin?.isConnected||!modal.open||state.activeId!==target)return;if(type==='settings'){if(data.type!=='tally-settings'||data.version!==1)throw new Error('Please choose a Tally settings export.');pendingImport={type,settings:validSettings(data.settings)};confirmDialog('Import these settings?',`Score step ${pendingImport.settings.step}. Negative scores ${pendingImport.settings.allowNegative?'allowed':'off'}. Default timer ${pendingImport.settings.defaultMinutes} minutes. Theme: ${pendingImport.settings.theme}. Applies to the current game and new games.`,'confirm-import','Import settings');}else{pendingImport={type,state:validateState(data)};confirmDialog('Restore this backup?',`This replaces the games, history, templates, and settings on this device with ${pendingImport.state.games.length} saved games and ${pendingImport.state.templates.length} templates. Export your current backup first if you want to keep it.`,'confirm-import','Restore backup',true);}}catch(e){toast(e instanceof SyntaxError?'This is not a valid JSON file.':e.message);}}
+async function readImport(file,type){
+ if(!file)return;
+ const settingsForm=$('#settings-form'),target=state.activeId;
+ if(file.size>20*1024*1024){toast('Please choose a JSON file smaller than 20 MB.');return;}
+ try{
+  const data=JSON.parse(await file.text());
+  if(!settingsForm?.isConnected||!modal.open||state.activeId!==target)return;
+  const trigger=settingsForm.closest('.settings-content').querySelector(`[data-action="import-${type}"]`);
+  if(type==='settings'){
+   if(data.type!=='tally-settings'||data.version!==1)throw new Error('Please choose a Tally settings export.');
+   const settings=validSettings(data.settings);
+   pendingImport={type,settings};
+   confirmDialog('Import these settings?',`Score step ${settings.step}. Negative scores ${settings.allowNegative?'allowed':'off'}. Default timer ${settings.defaultMinutes} minutes. Theme: ${settings.theme}. Applies to the current game and new games.`,'confirm-import','Import settings',{trigger});
+  }else{
+   const backup=validateState(data);
+   pendingImport={type,state:backup};
+   confirmDialog('Restore this backup?',`This replaces the games, history, templates, and settings on this device with ${backup.games.length} saved games and ${backup.templates.length} templates. Export your current backup first if you want to keep it.`,'confirm-import','Restore backup',{danger:true,trigger});
+  }
+ }catch(error){
+  toast(error instanceof SyntaxError?'This is not a valid JSON file.':error.message);
+ }
+}
 
 function applyImport(){
  if(!pendingImport)return;
@@ -364,30 +439,29 @@ async function handleClick(e){const b=e.target.closest('[data-action]');if(!b||b
  case 'library-view':openLibrary(b.dataset.view);break;
  case 'quick-score':openQuickScore(id);break;
  case 'select-player':openPlayerEditor(id);break;
- case 'player-count':openPlayerCount();break;
- case 'choose-player-count':choosePlayerCount(Number(b.dataset.count),b.closest('.count-picker').dataset.gameId);break;
+ case 'player-count':openPlayerCount(b);break;
+ case 'choose-player-count':choosePlayerCount(Number(b.dataset.count),b.closest('.count-picker').dataset.gameId,b);break;
  case 'toggle-player-removal':togglePlayerRemoval(id);break;
- case 'review-player-removal':reviewPlayerRemoval();break;
- case 'back-player-removal':openRemovalSelection();break;
+ case 'review-player-removal':reviewPlayerRemoval(b);break;
  case 'confirm-player-removal':confirmPlayerRemoval();break;
  case 'add':adjust(id,game().settings.step);break;
  case 'subtract':adjust(id,-game().settings.step);break;
  case 'undo':{const event=undoLast(game());if(event){save();updateScoreElements();toast(`Undid ${event.playerName}’s last score change.`);if(overlayView)openLibrary(overlayView);}else toast('No score changes to undo.');break;}
  case 'settings':openSettings();break;
- case 'close-modal':closeModal();break;
- case 'new-game':openNewGame();break;
- case 'save-template':openSaveTemplate();break;
- case 'edit-players':openEditPlayers();break;
- case 'game-menu':gameMenu();break;
+ case 'close-modal':dismissModal();break;
+ case 'new-game':openNewGame(null,b);break;
+ case 'save-template':openSaveTemplate(b);break;
+ case 'edit-players':openEditPlayers(b);break;
+ case 'game-menu':gameMenu(b);break;
  case 'open-game':state.activeId=id;selectedId=null;historyPlayer='all';save();setView('scoreboard');break;
  case 'filter-games':gameFilter=b.dataset.filter;render();break;
- case 'use-template':openNewGame(id);break;
- case 'delete-template':{const t=state.templates.find(t=>t.id===id);if(t)confirmDialog('Delete this template?',`“${t.name}” will be removed. Games created from it keep their scores and history.`,'confirm-delete-template','Delete template',true,id);break;}
+ case 'use-template':openNewGame(id,b);break;
+ case 'delete-template':{const t=state.templates.find(t=>t.id===id);if(t)confirmDialog('Delete this template?',`“${t.name}” will be removed. Games created from it keep their scores and history.`,'confirm-delete-template','Delete template',{danger:true,id,trigger:b});break;}
  case 'confirm-delete-template':state.templates=state.templates.filter(t=>t.id!==id);save();closeModal();render();toast('Template deleted.');break;
- case 'finish-game':confirmDialog('Call it a good game?',`“${game().name}” will be marked as finished. Every score and change stays saved. You can reopen it any time.`,'confirm-finish','Finish game');break;
+ case 'finish-game':confirmDialog('Call it a good game?',`“${game().name}” will be marked as finished. Every score and change stays saved. You can reopen it any time.`,'confirm-finish','Finish game',{trigger:b});break;
  case 'confirm-finish':{const g=game();g.status='completed';g.updatedAt=Date.now();if(g.timer.endAt!==null){g.timer.remainingMs=remaining(g.timer);g.timer.endAt=null;}save();closeModal();render();toast('Good game. Your scores and history are saved.');break;}
  case 'reopen-game':game().status='active';game().updatedAt=Date.now();save();closeModal();render();toast('Back in play.');break;
- case 'delete-game':confirmDialog('Delete this game?',`“${game().name}” and all of its score history will be permanently removed from this device.`,'confirm-delete-game','Delete game',true);break;
+ case 'delete-game':confirmDialog('Delete this game?',`“${game().name}” and all of its score history will be permanently removed from this device.`,'confirm-delete-game','Delete game',{danger:true,trigger:b});break;
  case 'confirm-delete-game':{const old=state.activeId;state.games=state.games.filter(g=>g.id!==old);if(!state.games.length)state.games.push(makeGame({settings:state.settings}));state.activeId=state.games[0].id;selectedId=null;historyPlayer='all';save();closeModal();setView('games');toast('Game deleted.');break;}
  case 'timer-toggle':toggleTimer();break;
  case 'timer-reset':{const t=game().timer;if(t.endAt!==null)confirmDialog('Reset the countdown?','The running timer will stop and return to its full duration.','confirm-timer-reset','Reset timer');else{game().timer=newTimer(t.durationMs/60000);save();updateTimerDisplay();}break;}
@@ -414,20 +488,17 @@ async function handleClick(e){const b=e.target.closest('[data-action]');if(!b||b
   b.disabled=false;
   break;
  }
- case 'install':{
-  if(!installPrompt){
-   toast(matchMedia('(display-mode: standalone)').matches||navigator.standalone
-    ?'Tally is already running as an app.'
-    :'Use your browser’s install option or follow the mobile steps in Settings.');
-   break;
-  }
+ case 'install':openInstallHelp(b);break;
+ case 'install-native':{
+  if(!installPrompt)break;
   const prompt=installPrompt;installPrompt=null;
+  b.parentElement.hidden=true;
   try{
    await prompt.prompt();
    const {outcome}=await prompt.userChoice;
-   if(outcome==='accepted')toast('Tally is ready for your home screen.');
+   if(outcome==='accepted'&&b.isConnected&&modal.open){dismissModal();toast('Tally is ready for your home screen.');}
   }catch{
-   toast('Follow the steps in Settings to install from your browser.');
+   if(b.isConnected&&modal.open)toast('Follow the steps above to install from your browser.');
   }
   break;
  }
@@ -494,10 +565,16 @@ function submitForm(f){const fd=new FormData(f);
  if(f.id==='rename-form'){const name=String(fd.get('name')).trim();if(!name){toast('Give your game a name.');return;}game().name=name;game().updatedAt=Date.now();save();closeModal();render();toast('Game renamed.');}
  if(f.id==='timer-form'){const ms=(Number(fd.get('minutes'))*60+Number(fd.get('seconds')))*1000;if(!Number.isSafeInteger(ms)||ms<1000||ms>86400000){toast('Set a timer between 1 second and 24 hours.');return;}game().timer=newTimer(ms/60000);save();closeModal();updateTimerDisplay();toast('Timer set. Ready when you are.');}
 }
-modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(alarmGameId&&modal.querySelector('.alarm-dialog'))writeAction(()=>dismissAlarm());else closeModal();}}});
+modal.addEventListener('click',e=>{
+ if(e.target!==modal)return;
+ const bounds=modal.getBoundingClientRect();
+ if(e.clientX<bounds.left||e.clientX>bounds.right||e.clientY<bounds.top||e.clientY>bounds.bottom)dismissModal();
+});
 $('#alarm-layer').addEventListener('cancel',e=>{e.preventDefault();writeAction(()=>dismissAlarm());});
-modal.addEventListener('cancel',()=>{overlayView=null;pendingRemoval=null;if(alarmGameId)writeAction(()=>stopAlarm());});
-modal.addEventListener('close',()=>{if(!modal.open){overlayView=null;pendingRemoval=null;}});
+modal.addEventListener('cancel',e=>{e.preventDefault();dismissModal();});
+modal.addEventListener('close',()=>{
+ if(!modal.open){overlayView=null;pendingRemoval=null;pendingImport=null;modalParents.length=0;}
+});
 document.addEventListener('keydown',e=>{if(drag){if(e.key==='Escape')finishDrag(false);return;}if(modal.open||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||view!=='scoreboard')return;
  const slider=e.target.closest('.dial,.player-node');if(slider?.matches('.player-node'))selectPlayer(slider.dataset.id);if(e.key==='+'||e.key==='='||slider&&['ArrowUp','ArrowRight'].includes(e.key)){e.preventDefault();const id=player().id;writeAction(()=>adjust(id,game().settings.step));}
  if(e.key==='-'||slider&&['ArrowDown','ArrowLeft'].includes(e.key)){e.preventDefault();const id=player().id;writeAction(()=>adjust(id,-game().settings.step));}
@@ -575,7 +652,11 @@ window.addEventListener('blur',()=>finishDrag(false));
 window.addEventListener('resize',()=>finishDrag(false));
 function routeLegacyView(){const route=location.hash.slice(1);if(['history','games','templates'].includes(route))openLibrary(route);history.replaceState(null,'',location.pathname+location.search+'#scoreboard');}
 window.addEventListener('hashchange',routeLegacyView);
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault();installPrompt=e;
+ const nativeInstall=$('#native-install');
+ if(nativeInstall)nativeInstall.hidden=false;
+});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finishDrag(false);if(document.visibilityState==='visible'){unlockAudio();timerTick();}});
 window.addEventListener('pageshow',timerTick);
 function receiveSavedState(raw){
@@ -605,6 +686,6 @@ window.addEventListener('storage',e=>{
 });
 render();routeLegacyView();if(savedRaw===null&&!storageWarning)writeAction(save);setInterval(timerTick,200);timerTick();
 const checkForAppUpdate=startAppUpdates(button=>{
- if(drag||unsavedChanges||alarmGameId||state.games.some(g=>g.timer.endAt!==null))return false;
+ if(drag||pendingWrites||unsavedChanges||alarmGameId||state.games.some(g=>g.timer.endAt!==null))return false;
  return !modal.open||button?.isConnected&&button.closest('dialog.drawer[open]')===modal;
 });
