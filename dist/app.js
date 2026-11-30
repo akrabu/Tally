@@ -1,7 +1,7 @@
 import {STORAGE_KEY,PALETTE,DEFAULTS,uid,makeGame,initialState,scoreChange,lastUndoable,undoLast,remaining,newTimer,validSettings,validateState,allPlayers,addPlayers,removePlayers,editPlayer} from './model.js';
 import {beginDial,moveDial,dialPosition,dialTrail,DIAL_RADIUS} from './dial.js';
 import {startAppUpdates} from './updates.js';
-const APP_VERSION='0.0.6';
+const APP_VERSION='0.0.7';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={

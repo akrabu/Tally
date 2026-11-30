@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {checkOfflineLaunch} from './tests/offline.mjs';
 import {checkAppUpdates} from './tests/updates.mjs';
 import {PALETTE,DEFAULTS,initialState,makeGame,scoreChange,undoLast,remaining,newTimer,validateState,validSettings,allPlayers,addPlayers,removePlayers,editPlayer} from './dist/model.js';
-import {beginDial,moveDial,dialPosition,dialTrail} from './dist/dial.js';
+import {beginDial,moveDial,dialPosition,dialTrail,ANGLE_PER_STEP} from './dist/dial.js';
 let tests=0;
 function test(name,fn){fn();tests++;console.log(`PASS ${name}`);}
 test('first launch starts with four players and existing games keep their rosters',()=>{
@@ -59,6 +59,43 @@ test('reversing a multi-turn drag keeps the trail wrapped until less than one tu
 test('dragging crosses the angle boundary continuously in both directions',()=>{const rad=n=>n*Math.PI/180;const clockwise=beginDial(rad(170),20,1,false);moveDial(clockwise,rad(-170));assert.equal(clockwise.delta,1);const counterclockwise=beginDial(rad(-170),20,1,false);moveDial(counterclockwise,rad(170));assert.equal(counterclockwise.delta,-1);});
 test('multiple complete turns keep counting without a wraparound jump',()=>{const g=beginDial(0,0,1,false);for(let i=1;i<=144;i++){const a=i*Math.PI/36;moveDial(g,Math.atan2(Math.sin(a),Math.cos(a)));}assert.equal(g.delta,48);assert.equal(g.score,48);});
 test('dragging respects the score step and negative score setting',()=>{const bounded=beginDial(0,2,5,false);moveDial(bounded,-Math.PI/2);assert.equal(bounded.delta,-2);assert.equal(bounded.score,0);const unbounded=beginDial(0,2,5,true);moveDial(unbounded,-Math.PI/2);assert.equal(unbounded.delta,-2);assert.equal(unbounded.score,0);const stop=unbounded.rotation;moveDial(unbounded,-Math.PI);assert.equal(unbounded.rotation,stop);});
+test('at zero the dial waits until the clockwise drag catches the stopped dot',()=>{
+ for(const allowNegative of [false,true]){
+  const dial=beginDial(0,0,1,allowNegative);
+  for(const angle of [-Math.PI/2,-Math.PI/4,-ANGLE_PER_STEP,0]){
+   moveDial(dial,angle);
+   assert(dial.rotation===0);
+   assert.equal(dial.score,0);
+  }
+  moveDial(dial,ANGLE_PER_STEP*2);
+  assert.equal(dial.score,2);
+ }
+});
+test('a pointer sample crossing the stop counts only the movement after it',()=>{
+ const dial=beginDial(0,3,2,false);
+ moveDial(dial,-ANGLE_PER_STEP*6);
+ const stop=dial.rotation;
+ assert.equal(dial.score,0);
+ moveDial(dial,-ANGLE_PER_STEP*4);
+ assert.equal(dial.rotation,stop);
+ moveDial(dial,-ANGLE_PER_STEP);
+ assert(Math.abs(dial.rotation+ANGLE_PER_STEP)<1e-9);
+ assert.equal(dial.score,1);
+});
+test('the zero stop catches on the nearest lap after a full counterclockwise turn',()=>{
+ const start=-175*Math.PI/180;
+ const dial=beginDial(start,0,1,true);
+ const turn=degrees=>{
+  const angle=start+degrees*Math.PI/180;
+  moveDial(dial,Math.atan2(Math.sin(angle),Math.cos(angle)));
+ };
+ for(const degrees of [-90,-180,-270,-360,-405,-380,-360]){
+  turn(degrees);
+  assert(dial.rotation===0);
+ }
+ turn(-345);
+ assert.equal(dial.score,1);
+});
 test('manual scoring sets an exact value independently of step and remains undoable',()=>{const g=makeGame({settings:{...DEFAULTS,step:5}}),p=g.players[0];const r=editPlayer(g,p.id,{name:'Alice',color:'#123456',score:17});assert.equal(p.score,17);assert.equal(r.event.delta,17);assert.equal(r.event.playerName,'Alice');assert.equal(r.event.color,'#123456');undoLast(g);assert.equal(p.score,0);});
 test('metadata-only editing preserves past history and creates no new score event',()=>{const g=makeGame(),p=g.players[0];const e=scoreChange(g,p.id,4),snapshot={...e};editPlayer(g,p.id,{name:'Renamed',color:'#abcdef',score:4});assert.equal(g.history.length,1);assert.deepEqual(e,snapshot);});
 test('invalid manual edits are atomic and respect negative scores',()=>{const g=makeGame(),p=g.players[0],before=JSON.stringify(g);for(const patch of [{name:'  ',color:'#abcdef',score:1},{name:'Valid',color:'invalid',score:1},{name:'Valid',color:'#abcdef',score:1.5},{name:'Valid',color:'#abcdef',score:-1},{name:'Valid',color:'#abcdef',score:Number.MAX_SAFE_INTEGER+1}]){assert.throws(()=>editPlayer(g,p.id,patch));assert.equal(JSON.stringify(g),before);}g.settings.allowNegative=true;editPlayer(g,p.id,{name:p.name,color:p.color,score:-7});assert.equal(p.score,-7);});
@@ -71,7 +108,8 @@ test('backups preserve removed players and legacy saves default to an empty arch
 test('switching off negatives keeps drag and button scoring consistent below zero',()=>{
  const g=makeGame({startingScore:-8}),p=g.players[0],dial=beginDial(0,-8,2,false);
  moveDial(dial,-Math.PI/6);assert.equal(dial.score,-8);assert.equal(scoreChange(g,p.id,-4),null);
- moveDial(dial,-Math.PI/12);assert.equal(dial.score,-6);assert.equal(scoreChange(g,p.id,2).after,dial.score);
+ moveDial(dial,-Math.PI/12);assert.equal(dial.score,-8);
+ moveDial(dial,Math.PI/12);assert.equal(dial.score,-6);assert.equal(scoreChange(g,p.id,2).after,dial.score);
 });
 test('a drag that recovers a negative score stops at zero when reversed',()=>{
  for(const start of [-10,-7]){
@@ -80,7 +118,8 @@ test('a drag that recovers a negative score stops at zero when reversed',()=>{
   moveDial(dial,0);assert.equal(dial.score,0);
   const stop=dial.rotation;
   moveDial(dial,-Math.PI/4);assert.equal(dial.score,0);assert.equal(dial.rotation,stop);
-  moveDial(dial,0);assert(dial.score>0);
+  moveDial(dial,stop);assert.equal(dial.score,0);
+  moveDial(dial,stop+ANGLE_PER_STEP);assert(dial.score>0);
  }
 });
 test('clock rollback cannot extend a timer beyond its duration',()=>{
