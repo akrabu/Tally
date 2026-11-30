@@ -1,7 +1,7 @@
 import {STORAGE_KEY,PALETTE,DEFAULTS,uid,makeGame,initialState,scoreChange,lastUndoable,undoLast,remaining,newTimer,validSettings,validateState,allPlayers,addPlayers,removePlayers,editPlayer} from './model.js';
-import {beginDial,moveDial,dialTrail,DIAL_RADIUS} from './dial.js';
+import {beginDial,moveDial,dialPosition,dialTrail,DIAL_RADIUS} from './dial.js';
 import {startAppUpdates} from './updates.js';
-const APP_VERSION='0.0.5';
+const APP_VERSION='0.0.6';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -51,6 +51,7 @@ let selectedId=null,view='scoreboard',overlayView=null,gameFilter='all',historyP
 const modal=$('#modal');
 const modalParents=[];
 let pendingWrites=0;
+let returningDrag=null;
 const game=()=>state.games.find(g=>g.id===state.activeId)||state.games[0];
 const player=()=>game().players.find(p=>p.id===selectedId)||game().players[0];
 function scoreInk(color){
@@ -119,7 +120,7 @@ function writeAction(fn,source){
 }
 function setView(v){overlayView=null;render();if(v==='scoreboard')closeModal();else openLibrary(v);}
 function render(){
- if(drag)finishDrag(false);
+ cancelDialInteraction();
  window.TallyTheme.apply(state.settings.theme);
  view='scoreboard';
 
@@ -141,7 +142,7 @@ function renderScoreboard(){
  const g=game(),p=player();selectedId=p.id;
  const top=Math.max(1,Math.floor(g.players.length/2));
  const nodeSize=g.players.length>8?Math.min(98,2*DIAL_RADIUS*Math.sin(Math.PI/g.players.length)*.88):98;
- const nodes=g.players.map((pl,i)=>{const a=playerAngle(i,g.players.length),x=50+DIAL_RADIUS/440*100*Math.cos(a),y=50+DIAL_RADIUS/440*100*Math.sin(a);return `<button class="player-node ${pl.id===p.id?'selected':''}" style="left:${x}%;top:${y}%;--player:${pl.color}" data-action="select-player" data-id="${pl.id}" data-home-angle="${a}" aria-label="${esc(pl.name)}: score ${pl.score}. Tap to edit. Drag clockwise to add, counterclockwise to subtract." aria-pressed="${pl.id===p.id}"><span class="node-dot"></span>${PALETTE.some(c=>c.name.toLowerCase()===pl.name.trim().toLowerCase())?'':`<span class="dot-name">${esc(pl.name)}</span>`}</button>`;}).join('');
+ const nodes=g.players.map((pl,i)=>{const a=playerAngle(i,g.players.length),[x,y]=dialPosition(a);return `<button class="player-node ${pl.id===p.id?'selected':''}" style="left:${x}%;top:${y}%;--player:${pl.color}" data-action="select-player" data-id="${pl.id}" data-home-angle="${a}" aria-label="${esc(pl.name)}: score ${pl.score}. Tap to edit. Drag clockwise to add, counterclockwise to subtract." aria-pressed="${pl.id===p.id}"><span class="node-dot"></span>${PALETTE.some(c=>c.name.toLowerCase()===pl.name.trim().toLowerCase())?'':`<span class="dot-name">${esc(pl.name)}</span>`}</button>`;}).join('');
  return `<section class="score-screen" aria-label="${esc(g.name)} scoreboard">
  ${scoreBank(g.players.slice(0,top),'top')}
  <div class="dial-wrap" style="--player:${p.color};--dark-ink:${scoreInk(p.color)};--node-size:${nodeSize/440*100}%">
@@ -249,7 +250,8 @@ function updateScoreElements(flash=true,preview=null){
  const g=game(),p=player();if(view!=='scoreboard')return;
  const shown=pl=>preview&&pl.id===preview.id?preview.score:pl.score;
  const big=$('#big-score');if(!big)return;
- const displayed=preview?signed(preview.delta):fmt(p.score);
+ const delta=preview?.delta??(returningDrag?.id===p.id?returningDrag.gesture.delta:null);
+ const displayed=delta===null?fmt(p.score):signed(delta);
  big.textContent=displayed;big.style.setProperty('--digits',displayed.length);
  $('.dial').setAttribute('aria-valuenow',shown(p));
  $('.dial').setAttribute('aria-valuemin',g.settings.allowNegative?Number.MIN_SAFE_INTEGER:Math.min(0,p.score));
@@ -267,7 +269,7 @@ function adjust(id,amount){const g=game();const e=scoreChange(g,id,amount);if(!e
 }
 function modalHeader(title,description=''){return `<div class="modal-heading"><div><h2 id="modal-title">${title}</h2>${description?`<p>${description}</p>`:''}</div><button class="icon-button" data-action="close-modal" aria-label="Close dialog">${ic('close')}</button></div>`;}
 function openModal(content,{drawer=false,library=false,trigger}={}){
- if(drag)finishDrag(false);
+ cancelDialInteraction();
  if(modal.open&&trigger&&modal.contains(trigger)){
   const parent=document.createDocumentFragment();
   const scrollPositions=[modal,...modal.querySelectorAll('.settings-content,.player-edit-list,.removal-picker')]
@@ -593,31 +595,74 @@ function selectPlayer(id){
  document.querySelectorAll('.score-value').forEach(value=>value.classList.toggle('selected',value.dataset.id===p.id));
  updateScoreElements(false);
 }
+function paintDialDrag(d,rotation){
+ const [x,y]=dialPosition(d.homeAngle+rotation);
+ d.node.style.left=`${x}%`;
+ d.node.style.top=`${y}%`;
+ d.trail.style.setProperty('--trail-image',dialTrail(d.homeAngle,rotation));
+}
 function showDrag(){
- if(!drag)return;
- const d=drag,g=d.gesture;d.wrap.classList.add('is-dragging');d.wrap.closest('.score-screen').classList.add('is-scoring');d.node.classList.add('is-dragging');
- const angle=d.homeAngle+g.rotation;
- d.node.style.left=`${50+DIAL_RADIUS/440*100*Math.cos(angle)}%`;
- d.node.style.top=`${50+DIAL_RADIUS/440*100*Math.sin(angle)}%`;
- const movement=g.rotation-(d.previousRotation||0);
- if(movement){
-  const direction=Math.sign(movement);
-  d.trailSweep=Math.sign(d.trailSweep)===direction?d.trailSweep+movement:movement;
-  d.previousRotation=g.rotation;
-  d.wrap.querySelector('.dial-trail').style.setProperty('--trail-image',dialTrail(angle,d.trailSweep));
- }
+ const d=drag,g=d.gesture;
+ d.wrap.classList.add('is-dragging');
+ d.screen.classList.add('is-scoring');
+ d.node.classList.add('is-dragging');
+ paintDialDrag(d,g.rotation);
  updateScoreElements(false,{id:d.id,score:g.score,delta:g.delta});
- const hint=$('.drag-hint');hint.textContent=`Release to save · Score ${fmt(g.score)}`;
+ $('.drag-hint').textContent=`Release to save · Score ${fmt(g.score)}`;
+}
+function resetDialVisual(d){
+ d.wrap.classList.remove('is-dragging','is-returning');
+ d.wrap.style.removeProperty('--return-score-opacity');
+ d.node.classList.remove('is-dragging','is-returning');
+ d.screen.classList.remove('is-scoring');
+ d.node.style.left=d.homeLeft;
+ d.node.style.top=d.homeTop;
+ d.trail.style.removeProperty('--trail-image');
+}
+function stopDialReturn(){
+ if(!returningDrag)return;
+ const d=returningDrag;
+ returningDrag=null;
+ cancelAnimationFrame(d.returnFrame);
+ resetDialVisual(d);
+ updateScoreElements(false);
+}
+function animateDialReturn(d){
+ const rotation=d.gesture.rotation;
+ if(Math.abs(rotation)<.001||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  resetDialVisual(d);
+  return;
+ }
+ returningDrag=d;
+ d.wrap.classList.replace('is-dragging','is-returning');
+ d.node.classList.replace('is-dragging','is-returning');
+ const duration=Math.min(1000,260+450*Math.abs(rotation)/(Math.PI*2));
+ let startedAt;
+ function nextFrame(now){
+  startedAt??=now;
+  const progress=(now-startedAt)/duration;
+  if(progress>=1){stopDialReturn();return;}
+  // Retrace the drag with a gradual start and finish, independent of scoring.
+  const eased=progress*progress*(3-2*progress);
+  paintDialDrag(d,rotation*(1-eased));
+  d.wrap.style.setProperty('--return-score-opacity',Math.min(1,(1-progress)*4));
+  d.returnFrame=requestAnimationFrame(nextFrame);
+ }
+ d.returnFrame=requestAnimationFrame(nextFrame);
 }
 function finishDrag(commit){
  if(!drag)return;
  const d=drag;drag=null;
- d.wrap.classList.remove('is-dragging');d.wrap.closest('.score-screen')?.classList.remove('is-scoring');d.node.classList.remove('is-dragging');
- d.node.style.left=d.homeLeft;d.node.style.top=d.homeTop;
- d.wrap.querySelector('.dial-trail').style.removeProperty('--trail-image');
  const hint=$('.drag-hint');if(hint)hint.innerHTML=ic('round')+(game().status==='completed'?'Game complete':'Drag a color to score');
  try{if(d.wrap.hasPointerCapture(d.pointerId))d.wrap.releasePointerCapture(d.pointerId);}catch{}
- if(commit&&d.moved&&d.gesture.delta!==0){writeAction(()=>adjust(d.id,d.gesture.delta),d.node);}else updateScoreElements(false);
+ if(commit&&d.moved)animateDialReturn(d);
+ else resetDialVisual(d);
+ if(commit&&d.moved&&d.gesture.delta!==0)writeAction(()=>adjust(d.id,d.gesture.delta),d.node);
+ else updateScoreElements(false);
+}
+function cancelDialInteraction(){
+ finishDrag(false);
+ stopDialReturn();
 }
 document.addEventListener('pointerdown',e=>{
  if(drag||modal.open||view!=='scoreboard'||game().status==='completed'||e.button!==0||e.isPrimary===false)return;
@@ -626,10 +671,11 @@ document.addEventListener('pointerdown',e=>{
  const cx=r.left+r.width/2,cy=r.top+r.height/2,x=e.clientX-cx,y=e.clientY-cy;
  const distance=Math.hypot(x,y)/r.width*440;
  if(!node&&(distance<122||distance>220))return;
+ stopDialReturn();
  if(node)selectPlayer(node.dataset.id);
  const p=player(),handle=document.querySelector(`.player-node[data-id="${p.id}"]`);
  e.preventDefault();
- drag={pointerId:e.pointerId,wrap,node:handle,id:p.id,cx,cy,width:r.width,startX:e.clientX,startY:e.clientY,startedOnNode:!!node,moved:false,homeAngle:Number(handle.dataset.homeAngle),homeLeft:handle.style.left,homeTop:handle.style.top,gesture:beginDial(Math.atan2(y,x),p.score,game().settings.step,game().settings.allowNegative)};
+ drag={pointerId:e.pointerId,wrap,screen:wrap.closest('.score-screen'),trail:wrap.querySelector('.dial-trail'),node:handle,id:p.id,cx,cy,width:r.width,startX:e.clientX,startY:e.clientY,startedOnNode:!!node,moved:false,homeAngle:Number(handle.dataset.homeAngle),homeLeft:handle.style.left,homeTop:handle.style.top,gesture:beginDial(Math.atan2(y,x),p.score,game().settings.step,game().settings.allowNegative)};
  try{wrap.setPointerCapture(e.pointerId);}catch{}
 });
 function updateDialPointer(e){
@@ -648,8 +694,8 @@ document.addEventListener('pointermove',updateDialPointer);
 document.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointerId)return;updateDialPointer(e);const id=drag.id,edit=drag.startedOnNode&&!drag.moved;suppressDotClickUntil=Date.now()+500;finishDrag(true);if(edit)openPlayerEditor(id);});
 document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pointerId)finishDrag(false);});
 document.addEventListener('lostpointercapture',e=>{if(drag&&e.pointerId===drag.pointerId)finishDrag(false);});
-window.addEventListener('blur',()=>finishDrag(false));
-window.addEventListener('resize',()=>finishDrag(false));
+window.addEventListener('blur',cancelDialInteraction);
+window.addEventListener('resize',cancelDialInteraction);
 function routeLegacyView(){const route=location.hash.slice(1);if(['history','games','templates'].includes(route))openLibrary(route);history.replaceState(null,'',location.pathname+location.search+'#scoreboard');}
 window.addEventListener('hashchange',routeLegacyView);
 window.addEventListener('beforeinstallprompt',e=>{
@@ -657,7 +703,7 @@ window.addEventListener('beforeinstallprompt',e=>{
  const nativeInstall=$('#native-install');
  if(nativeInstall)nativeInstall.hidden=false;
 });
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finishDrag(false);if(document.visibilityState==='visible'){unlockAudio();timerTick();}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cancelDialInteraction();if(document.visibilityState==='visible'){unlockAudio();timerTick();}});
 window.addEventListener('pageshow',timerTick);
 function receiveSavedState(raw){
  if(drag)finishDrag(false);
@@ -686,6 +732,6 @@ window.addEventListener('storage',e=>{
 });
 render();routeLegacyView();if(savedRaw===null&&!storageWarning)writeAction(save);setInterval(timerTick,200);timerTick();
 const checkForAppUpdate=startAppUpdates(button=>{
- if(drag||pendingWrites||unsavedChanges||alarmGameId||state.games.some(g=>g.timer.endAt!==null))return false;
+ if(drag||returningDrag||pendingWrites||unsavedChanges||alarmGameId||state.games.some(g=>g.timer.endAt!==null))return false;
  return !modal.open||button?.isConnected&&button.closest('dialog.drawer[open]')===modal;
 });

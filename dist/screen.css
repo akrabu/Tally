@@ -59,8 +59,9 @@ body .app-header{height:56px;min-height:56px;flex:0 0 56px;width:100%;max-width:
 .score-screen .player-node:focus-visible{outline:2px solid var(--player);outline-offset:5px}
 .score-screen .dial-center{position:absolute;left:50%;top:50%;width:57%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
 .score-screen .big-score{opacity:0;line-height:1.1;margin:0;color:var(--player);font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-weight:400;font-size:clamp(14px,calc(90cqw / var(--digits,1)),96px);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
-.score-screen .is-dragging .big-score{opacity:1;color:var(--player)}
-[data-theme="light"] .score-screen .is-dragging .big-score{color:color-mix(in srgb,var(--player) 55%,#000)}
+.score-screen :is(.is-dragging,.is-returning) .big-score{opacity:1;color:var(--player)}
+.score-screen .is-returning .big-score{opacity:var(--return-score-opacity,1)}
+[data-theme="light"] .score-screen :is(.is-dragging,.is-returning) .big-score{color:color-mix(in srgb,var(--player) 55%,#000)}
 .score-screen.is-scoring .score-value:not(.selected){opacity:.22}
 .score-screen .timer-panel{grid-row:4;min-height:0;height:44px;width:auto;max-width:100%;margin:0;padding:0;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;gap:14px;background:transparent;color:var(--screen-muted)}
 .score-screen .timer-value{width:94px;min-width:0;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:23px;font-weight:400;line-height:1.2;letter-spacing:1px;font-variant-numeric:tabular-nums;color:var(--screen-muted);padding:6px 0;background:transparent;border:0;border-radius:5px;white-space:nowrap}
@@ -164,7 +165,7 @@ dialog.library>.modal-heading{margin-bottom:18px}
 
 .dialog-notice{position:sticky;top:0;z-index:2;margin:0 0 12px;padding:10px 14px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:14px}
 
-[data-theme="dark"] .score-value,[data-theme="dark"] .is-dragging .big-score,[data-theme="dark"] .quick-score,[data-theme="dark"] .quick-score-buttons .button{color:var(--dark-ink,var(--player))}
+[data-theme="dark"] .score-value,[data-theme="dark"] :is(.is-dragging,.is-returning) .big-score,[data-theme="dark"] .quick-score,[data-theme="dark"] .quick-score-buttons .button{color:var(--dark-ink,var(--player))}
 .score-screen .node-dot{border:1px solid color-mix(in srgb,var(--text) 23%,transparent)}
 
 .install-steps{display:grid;gap:14px;margin:16px 0 0;font-size:.875rem;line-height:1.55}
@@ -174,8 +175,10 @@ dialog.library>.modal-heading{margin-bottom:18px}
 .settings-footer a:hover{text-decoration:underline}
 
 .dial-wrap .player-count-button{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;border:2px dotted var(--screen-muted);border-radius:50%;background:var(--bg);color:var(--text);font-size:18px;z-index:2}
-.dial-wrap.is-dragging .player-count-button{visibility:hidden}
-.score-screen .player-node.is-dragging{width:calc(100% * 98 / 440);height:calc(100% * 98 / 440);min-width:0;min-height:0}
+.dial-wrap:is(.is-dragging,.is-returning) .player-count-button{visibility:hidden}
+.score-screen .player-node:is(.is-dragging,.is-returning){width:calc(100% * 98 / 440);height:calc(100% * 98 / 440);min-width:0;min-height:0}
+.dial-wrap.is-returning .player-node:not(.is-returning){opacity:.18}
+.player-node.is-returning{z-index:4}
 .dial-trail{
  --trail-cap-radius:calc(100cqw * 49 / 440);
  --trail-mask:radial-gradient(circle closest-side,transparent calc(55.45% - .5px),black calc(55.45% + .5px));

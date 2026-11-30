@@ -24,15 +24,22 @@ export function moveDial(gesture, angle) {
   return gesture;
 }
 
-export function dialTrail(headAngle, sweep) {
-  const span = Math.min(Math.abs(sweep), TURN);
+export function dialPosition(angle) {
+  const radiusPercent = DIAL_RADIUS / 440 * 100;
+  return [50 + radiusPercent * Math.cos(angle), 50 + radiusPercent * Math.sin(angle)];
+}
+
+export function dialTrail(homeAngle, rotation) {
+  const span = Math.min(Math.abs(rotation), TURN);
+  if (span < .001) return '';
   const brightSpan = Math.min(span, TURN / 8);
   // Fade by distance from the dot, so a short drag keeps a stronger color.
   const tailStrength = 100 - Math.round(48 * (span - brightSpan) / (TURN - TURN / 8));
   const player = 'var(--player)';
   const tail = `color-mix(in srgb, ${player} ${tailStrength}%, var(--ring))`;
-  const clockwise = sweep > 0;
-  const tailAngle = headAngle - Math.sign(sweep) * span;
+  const headAngle = homeAngle + rotation;
+  const clockwise = rotation > 0;
+  const tailAngle = span === TURN ? headAngle - Math.sign(rotation) * span : homeAngle;
   const start = (clockwise ? tailAngle : headAngle) + Math.PI / 2;
   const stops = clockwise
     ? `${tail} 0rad, ${player} ${span - brightSpan}rad ${span}rad`
@@ -40,9 +47,7 @@ export function dialTrail(headAngle, sweep) {
   const arc = `conic-gradient(from ${start}rad, ${stops}, transparent ${span}rad)`;
   if (span === TURN) return arc;
 
-  const radiusPercent = DIAL_RADIUS / 440 * 100;
-  const tailX = 50 + radiusPercent * Math.cos(tailAngle);
-  const tailY = 50 + radiusPercent * Math.sin(tailAngle);
+  const [tailX, tailY] = dialPosition(tailAngle);
   const cap = `radial-gradient(circle var(--trail-cap-radius) at ${tailX}% ${tailY}%, ${tail} calc(100% - 1px), transparent 100%)`;
   return `${arc}, ${cap}`;
 }

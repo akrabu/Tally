@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {checkOfflineLaunch} from './tests/offline.mjs';
 import {checkAppUpdates} from './tests/updates.mjs';
 import {PALETTE,DEFAULTS,initialState,makeGame,scoreChange,undoLast,remaining,newTimer,validateState,validSettings,allPlayers,addPlayers,removePlayers,editPlayer} from './dist/model.js';
-import {beginDial,moveDial} from './dist/dial.js';
+import {beginDial,moveDial,dialPosition,dialTrail} from './dist/dial.js';
 let tests=0;
 function test(name,fn){fn();tests++;console.log(`PASS ${name}`);}
 test('first launch starts with four players and existing games keep their rosters',()=>{
@@ -29,6 +29,33 @@ test('backup round trip preserves multiple games, history, templates, and runnin
 test('invalid imports fail before replacing data',()=>{const s=initialState();for(const invalid of [null,{}, {...s,version:99},{...s,games:[]},{...s,settings:{...DEFAULTS,step:0}}])assert.throws(()=>validateState(invalid));assert.throws(()=>validSettings({...DEFAULTS,allowNegative:'yes'}));s.games[0].players[0].color='url(evil)';assert.throws(()=>validateState(s));});
 test('renaming a player preserves original transaction names and colors',()=>{const g=makeGame(),p=g.players[0];const e=scoreChange(g,p.id,5);p.name='Alice';p.color='#abcdef';assert.equal(e.playerName,PALETTE[0].name);assert.equal(e.color,PALETTE[0].hex);});
 test('dragging clockwise adds and reversing reduces the net change',()=>{const g=beginDial(0,20,1,false);moveDial(g,Math.PI/2);assert.equal(g.delta,6);moveDial(g,Math.PI/6);assert.equal(g.delta,2);assert.equal(g.score,22);});
+test('the trail shortens toward its fixed start in both directions',()=>{
+ const home=-Math.PI/2;
+ const [x,y]=dialPosition(home);
+ const tailPosition=`at ${x}% ${y}%`;
+ for(const direction of [1,-1]){
+  const gesture=beginDial(home,30,1,false);
+  for(const angle of [Math.PI/2,Math.PI/3,Math.PI/6]){
+   moveDial(gesture,home+direction*angle);
+   const trail=dialTrail(home,gesture.rotation);
+   assert(trail.includes(tailPosition));
+   const span=Number(trail.match(/, transparent ([\d.e-]+)rad\)/)[1]);
+   assert(Math.abs(span-angle)<1e-9);
+  }
+  moveDial(gesture,home);
+  assert.equal(dialTrail(home,gesture.rotation),'');
+ }
+});
+test('reversing a multi-turn drag keeps the trail wrapped until less than one turn remains',()=>{
+ const home=-Math.PI/2;
+ const gesture=beginDial(home,40,1,false);
+ const turn=angle=>moveDial(gesture,Math.atan2(Math.sin(home+angle),Math.cos(home+angle)));
+ for(let i=1;i<=18;i++)turn(i*Math.PI/6);
+ turn(Math.PI*2.5);
+ assert(!dialTrail(home,gesture.rotation).includes('radial-gradient'));
+ turn(Math.PI*1.9);
+ assert(dialTrail(home,gesture.rotation).includes('radial-gradient'));
+});
 test('dragging crosses the angle boundary continuously in both directions',()=>{const rad=n=>n*Math.PI/180;const clockwise=beginDial(rad(170),20,1,false);moveDial(clockwise,rad(-170));assert.equal(clockwise.delta,1);const counterclockwise=beginDial(rad(-170),20,1,false);moveDial(counterclockwise,rad(170));assert.equal(counterclockwise.delta,-1);});
 test('multiple complete turns keep counting without a wraparound jump',()=>{const g=beginDial(0,0,1,false);for(let i=1;i<=144;i++){const a=i*Math.PI/36;moveDial(g,Math.atan2(Math.sin(a),Math.cos(a)));}assert.equal(g.delta,48);assert.equal(g.score,48);});
 test('dragging respects the score step and negative score setting',()=>{const bounded=beginDial(0,2,5,false);moveDial(bounded,-Math.PI/2);assert.equal(bounded.delta,-2);assert.equal(bounded.score,0);const unbounded=beginDial(0,2,5,true);moveDial(unbounded,-Math.PI/2);assert.equal(unbounded.delta,-2);assert.equal(unbounded.score,0);const stop=unbounded.rotation;moveDial(unbounded,-Math.PI);assert.equal(unbounded.rotation,stop);});
